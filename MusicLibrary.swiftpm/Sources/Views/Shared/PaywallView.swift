@@ -30,7 +30,7 @@ struct PaywallView: View {
 
                     VStack(alignment: .leading, spacing: 16) {
                         feature("sparkles", "Auto-label with Apple Intelligence",
-                                "New imports fill in their own titles, composers and more, privately on your device.")
+                                "New imports fill in their own titles, composers and more, privately on your device. Needs a device that supports Apple Intelligence: \(AppleIntelligence.supportedDevices).")
                         feature("person.3", "Host shared groups",
                                 "Share music, lists and your markings with a choir, band or orchestra. Joining a group is always free.")
                         feature("doc.on.doc", "Find duplicates",
@@ -38,6 +38,8 @@ struct PaywallView: View {
                     }
                     .padding()
                     .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                    deviceSupportNote
 
                     if !pro.isPro && pro.isBeta {
                         Text("Pro isn't available in the test version. Everything else works as normal.")
@@ -94,6 +96,38 @@ struct PaywallView: View {
             .offerCodeRedemption(isPresented: $showingRedeem) { result in
                 Task { await pro.codeRedemptionFinished(result) }
             }
+        }
+    }
+
+    /// Says plainly whether this device can use the Apple Intelligence part of Pro,
+    /// so nobody buys it expecting labelling on a device that can't do it.
+    @ViewBuilder
+    private var deviceSupportNote: some View {
+        switch AppleIntelligence.deviceSupport {
+        case .ready:
+            Label("This \(UIDevice.current.model) supports Apple Intelligence labelling.", systemImage: "checkmark.circle.fill")
+                .font(.callout)
+                .foregroundStyle(.green)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        case .needsSetup(let message):
+            Label(message, systemImage: "info.circle.fill")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        case .unsupported(let message):
+            Label {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(message).font(.callout.weight(.semibold))
+                    Text("Hosting shared groups and Find Duplicates work on any device. Labelling works on your other devices that support Apple Intelligence.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            }
+            .padding()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
 

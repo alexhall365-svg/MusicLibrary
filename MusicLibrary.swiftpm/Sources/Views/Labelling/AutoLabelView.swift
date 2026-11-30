@@ -11,6 +11,7 @@ struct AutoLabelView: View {
     @AppStorage(AppleIntelligence.autoLabelOnImportKey) private var autoLabelOnImport = true
     @State private var aiStatus: AppleIntelligenceStatus = .unavailable("Checking…")
     @State private var showingPaywall = false
+    @State private var confirmRescan = false
 
     /// Scores this person can change (not music in a group they only view).
     private var scores: [Score] { allScores.filter { CloudSync.shared.canEdit($0) } }
@@ -67,6 +68,16 @@ struct AutoLabelView: View {
                     Label("Label \(targetScores.count) Score\(targetScores.count == 1 ? "" : "s") on This \(UIDevice.current.model)", systemImage: "sparkles")
                 }
                 .disabled(!aiStatus.isAvailable || labeler.isRunning || targetScores.isEmpty)
+                Button {
+                    if appState.pro.isPro {
+                        confirmRescan = true
+                    } else {
+                        showingPaywall = true
+                    }
+                } label: {
+                    Label("Rescan All \(scores.count) Score\(scores.count == 1 ? "" : "s")", systemImage: "arrow.clockwise")
+                }
+                .disabled(!aiStatus.isAvailable || labeler.isRunning || scores.isEmpty)
                 if labeler.isRunning {
                     Text("Working… \(labeler.done) of \(labeler.total) done. You can leave this screen; the review opens when it's finished.")
                         .font(.footnote)
@@ -90,6 +101,14 @@ struct AutoLabelView: View {
         }
         .navigationTitle("Auto-Label")
         .sheet(isPresented: $showingPaywall) { PaywallView() }
+        .confirmationDialog("Rescan all scores?", isPresented: $confirmRescan, titleVisibility: .visible) {
+            Button("Rescan \(scores.count) Score\(scores.count == 1 ? "" : "s")") {
+                labeler.start(scores.map(\.id), mode: .review, context: modelContext, appState: appState)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Apple Intelligence reads every score again with the latest labelling, including looking for collections. Nothing changes until you review the suggestions. This takes a few seconds per score.")
+        }
         .onAppear { aiStatus = AppleIntelligence.status }
     }
 }
