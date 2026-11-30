@@ -62,6 +62,8 @@ final class AutoLabeler {
             isRunning = false
             isScanningCollections = false
             task = nil
+            // The composers and works list is only needed while labelling.
+            ReferenceCatalog.releaseShared()
         }
         let library = (try? context.fetch(FetchDescriptor<Score>())) ?? []
         guard let pipeline = LabellingPipeline.appleIntelligence(library: library) else {

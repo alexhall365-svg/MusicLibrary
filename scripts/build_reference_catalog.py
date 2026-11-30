@@ -161,11 +161,32 @@ def add_person(people, row):
     surname, forenames = split_name(clean(row["label"]), clean(row.get("family")))
     if not surname or len(surname) < 2:
         return
+    # Someone with two family names ("Vaughan Williams") comes back once per name:
+    # keep the longest that the name ends with.
+    existing = people.get(row["c"])
+    if existing:
+        label = re.sub(r"\s*\(.*?\)\s*", " ", clean(row["label"])).strip()
+        for combined in (f"{existing['surname']} {surname}", f"{surname} {existing['surname']}"):
+            if label.endswith(" " + combined):
+                surname, forenames = combined, label[: -len(combined)].strip()
+                break
+        else:
+            if len(existing["surname"]) > len(surname):
+                return
     others = set()
     for alt in (row.get("alts") or "").split("|"):
         alt_surname, _ = split_name(clean(alt), "")
         if alt_surname and alt_surname.lower() != surname.lower() and len(alt_surname) > 3:
             others.add(alt_surname)
+    # "Vaughan-Williams" among the other names, with "Ralph Vaughan Williams" as the
+    # name: the surname is "Vaughan Williams".
+    name = re.sub(r"\s*\(.*?\)\s*", " ", clean(row["label"])).strip()
+    for other in sorted(others):
+        spaced = other.replace("-", " ")
+        if "-" in other and spaced.endswith(surname) and spaced != surname and name.endswith(" " + spaced):
+            surname, forenames = spaced, name[: -len(spaced)].strip()
+            others.discard(other)
+            break
     born, died = year(row.get("born")), year(row.get("died"))
     people[row["c"]] = {
         "surname": surname, "forenames": forenames, "years": f"{born}–{died}" if died else born,

@@ -75,6 +75,8 @@ struct LabellingPipeline: Sendable {
         }) {
             result.append(match)
         }
+        // When some matches have their composer on the page, the others are noise.
+        if result.contains(where: \.composerFound) { result = result.filter(\.composerFound) }
         return Array(result.prefix(5))
     }
 

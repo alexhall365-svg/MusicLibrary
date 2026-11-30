@@ -94,7 +94,10 @@ struct LabellingTestView: View {
         reportURL = nil
         message = nil
         progress = (0, pdfs.count)
-        defer { isRunning = false }
+        defer {
+            isRunning = false
+            ReferenceCatalog.releaseShared()
+        }
 
         for url in pdfs {
             if Task.isCancelled { break }

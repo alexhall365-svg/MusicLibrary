@@ -130,7 +130,10 @@ struct ScoreEditorView: View {
             return
         }
         isFilling = true
-        defer { isFilling = false }
+        defer {
+            isFilling = false
+            ReferenceCatalog.releaseShared()
+        }
         guard let result = await pipeline.label(fileURL: score.fileURL, fileName: score.originalFileName) else {
             fillNote = "Apple Intelligence couldn't read this score."
             return
