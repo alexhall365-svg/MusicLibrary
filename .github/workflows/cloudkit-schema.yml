@@ -24,7 +24,7 @@ permissions:
 jobs:
   schema:
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 40
     env:
       TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       CONTAINER: ${{ vars.CLOUDKIT_CONTAINER || format('iCloud.{0}', vars.APP_BUNDLE_ID) }}
