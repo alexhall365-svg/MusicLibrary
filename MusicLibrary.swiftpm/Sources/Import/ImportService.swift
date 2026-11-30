@@ -112,6 +112,8 @@ final class ImportService {
             }
         }
         try? context.save()
+        // Prepare the first pages in the background so new scores open instantly.
+        PagePrerenderer.prerender(report.imported.map { (id: $0.id, url: $0.fileURL) })
         return report
     }
 
