@@ -172,7 +172,7 @@ enum CollectionDetector {
         }
         guard let title = titleLine else { return nil }
 
-        let creditLines = lines.filter { $0 != title && isCredit($0.text) }
+        let creditLines = lines.filter { $0 != title && (isCredit($0.text) || ($0.x >= 0.5 && looksLikeName($0.text))) }
         let titleText = LabelConsistency.tidyTitle(title.text.trimmingCharacters(in: CharacterSet(charactersIn: " .")))
         guard titleText.filter(\.isLetter).count >= 3 else { return nil }
         if let previousTitle, sameTitle(titleText, previousTitle) { return nil }
@@ -190,12 +190,24 @@ enum CollectionDetector {
     /// Lines that name a composer or arranger.
     static func isCredit(_ text: String) -> Bool {
         let folded = ComposerNames.fold(text)
-        let creditWords = ["arr.", "arr ", "arranged", "harm", "music by", "words by", "traditional", "trad.", "anon",
+        let creditWords = ["arr.", "arr ", "arranged", "harm", "music by", "words by", "traditional", "trad.", "anon", "century",
                            "composed", "edited", "ed. ", "descant", "melody", "tune", "setting"]
         if creditWords.contains(where: { folded.contains($0) }) { return true }
         if yearsRegex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil { return true }
         let surnames = ReferenceCatalog.shared.composers(mentionedIn: text)
         return !surnames.isEmpty && ReferenceCatalog.orderedWords(in: text).count <= 5
+    }
+
+    /// "Robert Lucas Pearsall", "JOHN GARDNER": two to four capitalised words.
+    static func looksLikeName(_ text: String) -> Bool {
+        let words = text.trimmed.split(separator: " ")
+        guard (2...4).contains(words.count) else { return false }
+        let particles: Set<String> = ["van", "von", "de", "da", "di", "der", "le", "la"]
+        return words.allSatisfy { word in
+            let letters = word.filter { $0.isLetter }
+            guard letters.count == word.filter({ !".-'’".contains($0) }).count, let first = letters.first else { return false }
+            return first.isUppercase || particles.contains(String(word))
+        }
     }
 
     /// "arranged by DAVID WILLCOCKS" → arranger; "Felix Mendelssohn (1809–47)" → composer.
@@ -216,7 +228,7 @@ enum CollectionDetector {
 
     private static func creditName(_ text: String) -> String {
         let folded = ComposerNames.fold(text)
-        if folded.contains("traditional") || folded.hasPrefix("trad") { return "Traditional" }
+        if folded.contains("traditional") || folded.hasPrefix("trad") || folded.contains("century") { return "Traditional" }
         if folded.hasPrefix("anon") || folded.contains("composer unknown") { return "Anonymous" }
         return ComposerNames.normalized(text.trimmingCharacters(in: CharacterSet(charactersIn: " ,;.")))
     }

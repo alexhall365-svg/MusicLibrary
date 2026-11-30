@@ -61,6 +61,18 @@ final class CollectionTests: XCTestCase {
         XCTAssertEqual(CollectionDetector.parseCredit("Words by C. Wesley").composer, "")
     }
 
+    func testNameOnTheRightIsTheComposer() {
+        let top = [
+            line("In Dulci Jubilo", y: 0.04, height: 0.025),
+            line("A Capella", x: 0.4, y: 0.07),
+            line("Robert Lucas Pearsall", x: 0.72, y: 0.07),
+        ]
+        let heading = CollectionDetector.heading(in: top, previousTitle: nil)
+        XCTAssertEqual(heading?.item.composer, "Pearsall, Robert Lucas")
+        XCTAssertEqual(heading?.isCertain, true)
+        XCTAssertEqual(CollectionDetector.parseCredit("15th century").composer, "Traditional")
+    }
+
     // MARK: - Contents pages and bookmarks
 
     func testContentsPageEntries() {
