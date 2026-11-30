@@ -7,8 +7,9 @@ Quire keeps a musician's PDF scores in one place, ready for rehearsal and perfor
 This repository contains the source code of the Quire app, published for reference.
 
 ## Features
-- **Library:** import PDFs from Files, other apps, drag and drop, or whole folders. Duplicate files are detected automatically. Search, sort and browse by composer, genre, voicing and tag.
-- **Automatic details:** titles, composers, catalogue numbers, voicing, keys and genres are filled in with Apple Intelligence, on the device. Every suggestion can be reviewed.
+- **Library:** import PDFs from Files, other apps, drag and drop, or whole folders. Duplicate files are detected automatically. Search, sort and browse by composer, genre, category and tag.
+- **Automatic details:** titles, composers, arrangers, catalogue numbers, categories (choir, organ, solo voice…), voicing, keys and genres are filled in with Apple Intelligence, on the device, helped by staff labels, the PDF's built-in title and a built-in list of composers and works. Every suggestion can be reviewed.
+- **Collections:** a carol book or service booklet stays one PDF with a contents list. Each piece inside can be found by searching or under its composer, opened directly and added to setlists on its own.
 - **Reader:** tap or swipe page turns, two pages side by side in landscape, a page scrubber, a performance mode and resume where you left off.
 - **Annotation:** pen, highlighter and eraser for Apple Pencil or finger, stored separately from the original PDF.
 - **Setlists:** ordered lists for services and concerts, played straight through.

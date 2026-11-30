@@ -33,6 +33,11 @@ Build numbers are the workflow run number plus 100.
 - Record types are defined in `CloudKit/schema.ckdb`. After changing it, run **CloudKit Schema**, then **Deploy Schema Changes** to Production in the CloudKit Console before releasing a build that uses them. Production schema changes are additive only.
 - Design: the on-device SwiftData store is the source of truth. `CKSyncEngine` mirrors it to a private `Library` zone, and each shared group is a separate zone shared with a zone-wide `CKShare` (anyone with the link, read-only). The owner's annotations on group music are stored in the group zone; members' annotations stay in their private zone.
 
+## Reference catalogue
+`MusicLibrary.swiftpm/Sources/Resources/ReferenceCatalog.tsv` lists composers and well-known works, used to help and check Apple Intelligence labelling. It comes from Wikidata (CC0) and is rebuilt with `python3 scripts/build_reference_catalog.py` (about 15 minutes; keep it under 5 MB with `--max-bytes`). Commit the regenerated file.
+
+To measure labelling, use **Settings → Auto-Label → Labelling Test** on a device with Apple Intelligence: it labels a folder of PDFs without importing them and exports a CSV with results and timings.
+
 ## Release process
 1. Merge changes to the default branch (CI must pass).
 2. Run **TestFlight** and test the build internally and with external testers.

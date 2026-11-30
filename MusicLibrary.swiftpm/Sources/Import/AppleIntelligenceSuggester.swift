@@ -6,7 +6,10 @@ import FoundationModels
 @Generable
 enum GeneratedCategory {
     case choir, soloVoice, organ, piano, instrumental, orchestraOrEnsemble, unknown
+}
 
+@available(iOS 26.0, *)
+extension GeneratedCategory {
     var category: ScoreCategory? {
         switch self {
         case .choir: return .choir
@@ -24,11 +27,28 @@ enum GeneratedCategory {
 @Generable
 enum GeneratedGenre {
     case anthem, canticle, motet, mass, psalm, hymn, responses, carol, introit, song, aria, organ, instrumental, other, unknown
+}
 
+@available(iOS 26.0, *)
+extension GeneratedGenre {
     var name: String {
-        if self == .unknown { return "" }
-        let word = String(describing: self)
-        return word.prefix(1).uppercased() + word.dropFirst()
+        switch self {
+        case .anthem: return "Anthem"
+        case .canticle: return "Canticle"
+        case .motet: return "Motet"
+        case .mass: return "Mass"
+        case .psalm: return "Psalm"
+        case .hymn: return "Hymn"
+        case .responses: return "Responses"
+        case .carol: return "Carol"
+        case .introit: return "Introit"
+        case .song: return "Song"
+        case .aria: return "Aria"
+        case .organ: return "Organ"
+        case .instrumental: return "Instrumental"
+        case .other: return "Other"
+        case .unknown: return ""
+        }
     }
 }
 

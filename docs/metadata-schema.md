@@ -44,9 +44,28 @@ This JSON format describes scores in an import package: a folder of PDFs plus a 
 | `scores[].id` | ↑ | The app's id for the score. Tried second. |
 | `scores[].file` | ↑ | Original file name. Used only when exactly one score has that name. In a folder package, it also says which PDF the entry describes. |
 | `scores[].metadata.*` | no | **Omitted or `null` = leave unchanged. `""` = clear.** `tags` replaces the tag list. `extra` is merged key by key. |
+| `scores[].metadata.contents` | no | For a collection PDF (a carol book, a service booklet): the pieces inside, as a list of `{ "title", "composer", "arranger", "catalogueNumber", "genre", "scoring", "page" }`. Only `title` is needed; `page` is the PDF page the piece starts on, counting from 1. Replaces the existing contents; `[]` clears them. Each piece can then be found by searching, under its composer, and added to setlists on its own. |
 | `scores[].confidence` | no | 0–1 per field name, or one number for all fields. Below 0.7 is highlighted for review. `"high"/"medium"/"low"` and percentages are also accepted. |
 | `scores[].flags` | no | Notes for the reviewer; any flag highlights the score. |
 | `text`, `pageCount`, `suggestedFileName`, `generator`, `exportedAt` | no | Informational; ignored on import. |
+
+### Collections
+A PDF holding several pieces stays one score. Give it a title for the whole book and list the pieces:
+
+```json
+"metadata": {
+  "title": "Carols in the Park",
+  "composer": "Various",
+  "scoring": "Choir",
+  "genre": "Carol",
+  "contents": [
+    { "title": "Away in a manger", "composer": "Traditional", "arranger": "Jacques, Reginald", "page": 3 },
+    { "title": "In dulci jubilo", "composer": "Pearsall, Robert Lucas", "page": 13 }
+  ]
+}
+```
+
+The composer of a collection is the one composer of every piece, the editor (`"Willcocks, David (ed.)"`), or `"Various"`. Apple Intelligence fills in `"Arranger"` and `"Part of"` (the larger work, such as an opera) as custom fields.
 
 ## Leniency
 To cope with hand-written JSON, the importer also accepts:

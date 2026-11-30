@@ -77,6 +77,16 @@ struct AutoLabelView: View {
             } footer: {
                 Text("New imports are filled in automatically; anything uncertain appears under Needs Details. Use the button to relabel scores you imported earlier. It takes a few seconds per score.")
             }
+            Section {
+                NavigationLink {
+                    LabellingTestView()
+                } label: {
+                    Label("Labelling Test", systemImage: "checklist")
+                }
+                .disabled(!aiStatus.isAvailable)
+            } footer: {
+                Text("Labels a folder of PDFs without importing them and exports the results as a spreadsheet, to check accuracy and speed.")
+            }
         }
         .navigationTitle("Auto-Label")
         .sheet(isPresented: $showingPaywall) { PaywallView() }

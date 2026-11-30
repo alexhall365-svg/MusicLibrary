@@ -50,7 +50,7 @@ enum LibraryActions {
     /// Adds scores to a setlist. A choir list can only hold choir music (members
     /// need the PDFs), so your own scores added to one move into that Choir Library.
     static func add(_ scores: [Score], to setlist: Setlist, context: ModelContext) {
-        add(scores.map { ($0, nil) }, to: setlist, context: context)
+        add(scores.map { (score: $0, startPage: Int?.none) }, to: setlist, context: context)
     }
 
     /// Adds whole scores (nil page) or single pieces of collections (their start page).
@@ -105,7 +105,10 @@ enum LibraryActions {
         copy.notes = setlist.notes
         context.insert(copy)
         try? context.save()
-        add(setlist.orderedEntries.compactMap { entry in entry.score.map { ($0, entry.startPage) } }, to: copy, context: context)
+        let items: [(score: Score, startPage: Int?)] = setlist.orderedEntries.compactMap { entry in
+            entry.score.map { (score: $0, startPage: entry.startPage) }
+        }
+        add(items, to: copy, context: context)
         return copy
     }
 
