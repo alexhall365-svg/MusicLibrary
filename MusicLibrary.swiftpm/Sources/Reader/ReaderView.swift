@@ -30,11 +30,13 @@ struct ReaderView: View {
 
             if session.chromeVisible && !session.isAnnotating {
                 ReaderChrome(session: session, onClose: close)
+                    .ignoresSafeArea(.keyboard)
                     .transition(.opacity)
             }
 
             if session.isAnnotating {
                 annotationOverlay
+                    .ignoresSafeArea(.keyboard)
             }
         }
         .background(
@@ -46,10 +48,18 @@ struct ReaderView: View {
                     }
             }
         )
+        // The reader never needs room for a keyboard. Without this, a keyboard left
+        // open by the library's search (or Go to Page) pushes the page slider up
+        // into the middle of the music.
+        .ignoresSafeArea(.keyboard)
         .statusBarHidden(!session.chromeVisible || session.isAnnotating)
         .persistentSystemOverlays(.hidden)
         .preferredColorScheme(.dark)
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            // Close any keyboard still open behind the reader (e.g. from search).
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
             session.saveProgress()
