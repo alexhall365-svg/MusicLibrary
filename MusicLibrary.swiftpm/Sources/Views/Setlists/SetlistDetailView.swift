@@ -23,6 +23,7 @@ private struct SetlistContentView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(CloudSync.self) private var sync
     @State private var showingAddScores = false
+    @State private var exportRequest: ExportRequest?
 
     var body: some View {
         let entries = setlist.orderedEntries
@@ -78,6 +79,11 @@ private struct SetlistContentView: View {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button("Play", systemImage: "play.fill") { play(from: 0) }
                     .disabled(entries.isEmpty)
+                Button("Share", systemImage: "square.and.arrow.up") {
+                    exportRequest = ExportRequest(
+                        scores: setlist.orderedEntries.compactMap(\.score), name: setlist.name, combineByDefault: true)
+                }
+                .disabled(entries.isEmpty)
                 if canEdit {
                     Button("Add Scores", systemImage: "plus") { showingAddScores = true }
                     EditButton()
@@ -95,6 +101,7 @@ private struct SetlistContentView: View {
         .sheet(isPresented: $showingAddScores) {
             AddScoresSheet(setlist: setlist)
         }
+        .exportSheet($exportRequest)
     }
 
     private func play(from index: Int) {

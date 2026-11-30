@@ -125,6 +125,7 @@ private struct ReaderChrome: View {
     private var isCompact: Bool { sizeClass == .compact }
 
     @State private var showingGoTo = false
+    @State private var exportRequest: ExportRequest?
     @State private var goToText = ""
 
     /// The page number; tap it to jump to another page.
@@ -150,6 +151,7 @@ private struct ReaderChrome: View {
                 pageScrubber
             }
         }
+        .exportSheet($exportRequest)
         .alert("Go to Page", isPresented: $showingGoTo) {
             TextField("1–\(session.pageCount)", text: $goToText)
                 .keyboardType(.numberPad)
@@ -212,6 +214,15 @@ private struct ReaderChrome: View {
             }
 
             if !session.isPerformanceMode {
+                Button {
+                    let score = session.currentScore
+                    exportRequest = ExportRequest(scores: [score], name: score.displayTitle)
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .frame(width: 36, height: 36)
+                }
+                .accessibilityLabel("Share")
+
                 Button {
                     withAnimation { session.isAnnotating = true }
                 } label: {

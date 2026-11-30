@@ -12,6 +12,7 @@ This repository contains the source code of the Quire app, published for referen
 - **Reader:** tap or swipe page turns, two pages side by side in landscape, a page scrubber, a performance mode and resume where you left off.
 - **Annotation:** pen, highlighter and eraser for Apple Pencil or finger, stored separately from the original PDF.
 - **Setlists:** ordered lists for services and concerts, played straight through.
+- **Share and print:** share a score, a folder or a setlist as PDFs (one combined file or one per score), with or without markings, through AirDrop, Mail, Files or Print.
 - **iCloud sync:** the library, setlists and annotations stay in step across a person's devices, stored in their own iCloud and available offline.
 - **Shared groups:** a director shares music and lists with a group by link. Members keep full offline copies, see the director's markings, and keep their own markings private. See the [group guide](docs/group-guide.md).
 - **Find Duplicates:** identifies copies by file, title, page text or the look of the first page.
