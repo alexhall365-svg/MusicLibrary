@@ -86,15 +86,33 @@ def _query(sparql, retries):
 
 
 def composer_filter(start, end):
-    modern = f"""
-      FILTER NOT EXISTS {{ ?c wdt:P136 ?g . VALUES ?g {{ {POPULAR} }} }}
-      FILTER NOT EXISTS {{ ?c wdt:P106 ?j . VALUES ?j {{ {POPULAR_JOBS} }} }}""" if start >= 1900 else ""
     return f"""
       ?c wdt:P569 ?born . FILTER(YEAR(?born) >= {start} && YEAR(?born) < {end})
-      ?c wdt:P31 wd:Q5 .{modern}"""
+      ?c wdt:P31 wd:Q5 ."""
+
+
+def is_popular(row):
+    """Composers tagged with popular genres or occupations (checked here, not in
+    the query, which would be too slow for Wikidata)."""
+    popular = {f"http://www.wikidata.org/entity/{q[3:]}" for q in (POPULAR + " " + POPULAR_JOBS).split()}
+    tags = set((row.get("genres") or "").split("|")) | set((row.get("jobs") or "").split("|"))
+    return bool(tags & popular)
 
 
 def composers(start, end):
+    if start >= 1900:
+        rows = query(f"""
+        SELECT ?c ?label ?family ?born ?died ?links
+               (GROUP_CONCAT(DISTINCT ?g; separator="|") AS ?genres) (GROUP_CONCAT(DISTINCT ?j; separator="|") AS ?jobs) WHERE {{
+          ?c wdt:P106 wd:Q36834 . {composer_filter(start, end)}
+          ?c wikibase:sitelinks ?links FILTER(?links >= 4)
+          ?c rdfs:label ?label FILTER(LANG(?label) = "en")
+          OPTIONAL {{ ?c wdt:P570 ?died }}
+          OPTIONAL {{ ?c wdt:P734 ?f . ?f rdfs:label ?family FILTER(LANG(?family) = "en") }}
+          OPTIONAL {{ ?c wdt:P136 ?g }}
+          OPTIONAL {{ ?c wdt:P106 ?j }}
+        }} GROUP BY ?c ?label ?family ?born ?died ?links""")
+        return [row for row in rows if not is_popular(row)]
     return query(f"""
     SELECT ?c ?label ?family ?born ?died ?links (GROUP_CONCAT(DISTINCT ?alt; separator="|") AS ?alts) WHERE {{
       ?c wdt:P106 wd:Q36834 . {composer_filter(start, end)}
@@ -165,7 +183,8 @@ def main():
     os.makedirs(CACHE_DIR, exist_ok=True)
 
     # Small ranges keep each query under the endpoint's time limit.
-    ranges = [(1000, 1500), (1500, 1600)] + [(year, year + 10) for year in range(1600, 2000, 10)] + [(2000, 2010)]
+    ranges = ([(1000, 1500), (1500, 1600)] + [(year, year + 10) for year in range(1600, 1900, 10)]
+              + [(year, year + 5) for year in range(1900, 2010, 5)])
 
     people = {}
     for start, end in ranges:
