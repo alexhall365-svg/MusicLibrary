@@ -166,19 +166,25 @@ enum StaffLabels {
     /// Reads staff labels, one label per line (the order of voices is kept).
     static func analyse(lines: [String]) -> Analysis {
         var analysis = Analysis()
-        // Labels repeat on every system; counting stops when the voices start again
-        // from the top (B followed by S), but divided parts (A1, A2) are kept.
-        var voicesFinished = false
+        // Labels repeat on every system. Each run of voices from the top (S, A, T, B)
+        // is one system; the fullest system wins. Divided parts (A1, A2, Soprano I
+        // and II) stay in the same system.
+        var systems: [[Voice]] = [[]]
+        var onlyLetters = true
         for line in lines {
+            let rawTokens = line.split(whereSeparator: { $0.isWhitespace || $0 == "." || $0 == "," })
             let lineTokens = tokens(of: line)
             if lineTokens.isEmpty { continue }
-            // Ignore lines that are clearly not labels (lyrics, long sentences).
-            if lineTokens.count > 8 { continue }
+            // Ignore lines that are clearly not labels (lyrics, long sentences, music-font glyphs).
+            if lineTokens.count > 8 || !(PageLayout.isReadable(line) || isShortLabel(line)) { continue }
             let rehearsalOnly = lineTokens.contains("rehearsal")
-            // "Corni di B." or "Clarinet in A": single letters there are keys, not voices.
-            let hasInstrument = lineTokens.contains { instrumentWords[$0] != nil }
+            let hasPartNumber = rawTokens.contains { ["1", "2", "3", "I", "II", "III"].contains(String($0)) }
+                || rawTokens.contains { $0.count == 2 && $0.first?.isLetter == true && $0.last?.isNumber == true }
+            // A single letter is only a voice when it's the whole label in capitals ("S.", "A.1").
+            let singleLetterAllowed = rawTokens.count <= 2 && rawTokens.first.map { $0.count <= 2 && $0.first?.isUppercase == true } == true
             var index = 0
             var lineVoices: [Voice] = []
+            var fromLetters = true
             while index < lineTokens.count {
                 if let phrase = phrases.first(where: { matches($0.words, in: lineTokens, at: index) }) {
                     if !rehearsalOnly { add(phrase.instrument, to: &analysis) }
@@ -187,13 +193,16 @@ enum StaffLabels {
                 }
                 let word = lineTokens[index]
                 index += 1
-                if matches(voiceLettersRegex, word) {
+                if voiceWords[word] == nil, matches(voiceLettersRegex, word) {
+                    // "SATB" as one word must be written in capitals.
+                    guard line.contains(word.uppercased()) else { continue }
                     lineVoices += word.uppercased().compactMap { Voice(rawValue: String($0)) }
-                } else if matches(dividedVoiceRegex, word), let voice = Voice(rawValue: String(word.prefix(1)).uppercased()) {
+                } else if matches(dividedVoiceRegex, word), singleLetterAllowed,
+                          let voice = Voice(rawValue: String(word.prefix(1)).uppercased()) {
                     lineVoices.append(voice)
                 } else if let voice = voiceWords[word] {
-                    // A lone "a" or "b" only counts as a voice on a short label line.
-                    if word.count == 1 && (lineTokens.count > 3 || hasInstrument) { continue }
+                    if word.count <= 2 && !singleLetterAllowed { continue }
+                    if word.count > 2 { fromLetters = false }
                     // "Baritone solo", "Solo tenor": a soloist, not a choir part.
                     let next = index < lineTokens.count ? lineTokens[index] : ""
                     let previous = index >= 2 ? lineTokens[index - 2] : ""
@@ -211,23 +220,41 @@ enum StaffLabels {
                     analysis.choirWord = "\(word[range])-part"
                 } else if let solo = soloVoiceWords[word] {
                     analysis.soloVoiceNames.append(solo)
-                } else if let instrument = instrumentWords[word] {
+                } else if let instrument = instrumentWords[word], word.count >= 2, !(word.count <= 3 && !singleLetterAllowed && rawTokens.count > 2) {
                     if !rehearsalOnly { add(instrument, to: &analysis) }
                 }
             }
-            for voice in lineVoices where !voicesFinished {
-                if let last = analysis.voices.last, analysis.voices.count >= 2, order(voice) < order(last) {
-                    voicesFinished = true
+            if !lineVoices.isEmpty && !fromLetters { onlyLetters = false }
+            for voice in lineVoices {
+                let current = systems[systems.count - 1]
+                if let last = current.last, order(voice) < order(last) || (voice == last && !hasPartNumber && lineVoices.count == 1) {
+                    systems.append([voice])
                 } else {
-                    analysis.voices.append(voice)
+                    systems[systems.count - 1].append(voice)
                 }
             }
         }
+        var voices = systems.max { $0.count < $1.count } ?? []
+        // Lone capital letters are weak evidence: they need at least two different parts.
+        if onlyLetters && Set(voices).count < 2 { voices = [] }
+        if voices.count > 10 { voices = [] }
+        analysis.voices = ordered(voices)
         if analysis.isChoir {
             analysis.soloVoiceNames.removeAll()
         }
-        analysis.voices = ordered(analysis.voices)
         return analysis
+    }
+
+    /// "S.", "A.1", "T 2", "B": a voice part abbreviated to a capital letter.
+    static func isShortLabel(_ text: String) -> Bool {
+        text.trimmed.range(of: #"^[SATB]\.?\s?[12]?\.?$"#, options: .regularExpression) != nil
+    }
+
+    /// True for a word that is a voice or instrument name on its own ("Soprano", "Organ", "Ped.").
+    static func isLabelWord(_ word: String) -> Bool {
+        let folded = tokens(of: word)
+        guard folded.count == 1, let token = folded.first, token.count >= 3 else { return false }
+        return voiceWords[token] != nil || instrumentWords[token] != nil || choirWords[token] != nil
     }
 
     // MARK: - Helpers

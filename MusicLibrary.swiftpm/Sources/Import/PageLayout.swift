@@ -40,7 +40,14 @@ enum PageLayout {
             .sorted { ($0.y, $0.x) < ($1.y, $1.x) }
         var sections = PageSections()
 
-        let labels = firstPage.filter(isStaffLabel)
+        var labels = firstPage.filter(isStaffLabel)
+        // A label run together with the music beside it: keep just the leading label word.
+        for line in firstPage where line.x < labelMargin && !isStaffLabel(line) {
+            if let first = line.text.split(separator: " ").first, StaffLabels.isLabelWord(String(first)) {
+                labels.append(TextLine(text: String(first), page: line.page, x: line.x, y: line.y, width: 0.05, height: line.height))
+            }
+        }
+        labels.sort { ($0.y, $0.x) < ($1.y, $1.x) }
         sections.staffLabels = labels.map { $0.text.trimmed }
 
         let lyricLines = firstPage.filter { isLyric($0.text) && !isStaffLabel($0) }
@@ -53,7 +60,7 @@ enum PageLayout {
         let headingLimit = min(max(systemTop, 0.12), 0.4)
         for line in firstPage {
             let text = line.text.trimmed
-            if isStaffLabel(line) { continue }
+            if isStaffLabel(line) || !isReadable(text) { continue }
             if line.y >= footerTop || isCopyright(text) {
                 sections.footer.append(text)
             } else if line.y < headingLimit {
@@ -76,18 +83,40 @@ enum PageLayout {
     // MARK: - Classifying lines
 
     static func isStaffLabel(_ line: TextLine) -> Bool {
-        guard line.x < labelMargin, line.x + line.width < labelMargin + 0.08 else { return false }
+        guard line.x < labelMargin, line.x + line.width < labelMargin + 0.08,
+              isReadable(line.text) || StaffLabels.isShortLabel(line.text) else { return false }
         let words = line.text.split(whereSeparator: { $0.isWhitespace })
         return !words.isEmpty && words.count <= 4 && line.text.count <= 28 && line.text.contains(where: \.isLetter)
     }
 
     /// Sung text split into syllables: "Lit - tle lamb, who made thee?"
     static func isLyric(_ text: String) -> Bool {
-        let hyphens = text.components(separatedBy: " - ").count - 1
-            + text.components(separatedBy: "- ").count - 1
+        guard isReadable(text) else { return false }
+        let range = NSRange(text.startIndex..., in: text)
+        let hyphens = syllableRegex.numberOfMatches(in: text, range: range)
         let words = text.split(whereSeparator: { $0.isWhitespace })
         return hyphens >= 2 && words.count >= 4
     }
+
+    private static let syllableRegex = try! NSRegularExpression(pattern: #"\p{L}\s*-+\s+\p{L}|\p{L}\s+-+\s*\p{L}"#)
+
+    /// Music-notation fonts put glyphs in the text layer ("& b b c", "œ ˙ ™"). Real
+    /// text is mostly letters, with at least one word of two or more letters.
+    static func isReadable(_ text: String) -> Bool {
+        let visible = text.filter { !$0.isWhitespace }
+        guard !visible.isEmpty else { return false }
+        if visible.contains(where: { musicGlyphs.contains($0) }) { return false }
+        // Private-use characters come from music fonts such as Bravura or Maestro.
+        if visible.unicodeScalars.contains(where: { (0xE000...0xF8FF).contains($0.value) }) { return false }
+        let letters = visible.filter { $0.isLetter }
+        guard letters.count >= 2, Double(letters.count) >= Double(visible.count) * 0.5 else { return false }
+        let words = text.split(whereSeparator: { !$0.isLetter })
+        return words.contains { $0.count >= 2 } || words.count == 1 && text.trimmed.count <= 4
+    }
+
+    private static let musicGlyphs: Set<Character> = [
+        "œ", "˙", "™", "°", "Ó", "‰", "Œ", "∑", "Â", "≈", "\u{FFFD}", "&", "?", "@", "#", "$", "!", "§",
+    ]
 
     static func isCopyright(_ text: String) -> Bool {
         let folded = ComposerNames.fold(text)

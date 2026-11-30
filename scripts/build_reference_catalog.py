@@ -50,7 +50,28 @@ CATALOGUE_IN_TITLE = re.compile(
     r"([IVXLC]+[a-z]?:\s*\d+[a-z]?|\d+[a-z]?(?:\s*(?:No|Nr)\.?\s*\d+[a-z]?)?)\)?\s*$")
 
 
-def query(sparql, retries=4):
+CACHE_DIR = None
+
+
+def query(sparql, retries=5):
+    """Runs a query, with a disk cache so an interrupted build can resume."""
+    import hashlib
+    import json
+    cache_file = None
+    if CACHE_DIR:
+        cache_file = os.path.join(CACHE_DIR, hashlib.sha1(sparql.encode()).hexdigest() + ".json")
+        if os.path.exists(cache_file):
+            with open(cache_file, encoding="utf-8") as handle:
+                return json.load(handle)
+    rows = _query(sparql, retries)
+    if cache_file:
+        with open(cache_file, "w", encoding="utf-8") as handle:
+            json.dump(rows, handle)
+    time.sleep(2)  # Be polite to the public endpoint.
+    return rows
+
+
+def _query(sparql, retries):
     data = urllib.parse.urlencode({"query": sparql}).encode()
     request = urllib.request.Request(ENDPOINT, data=data, headers={
         "Accept": "text/csv", "User-Agent": USER_AGENT, "Content-Type": "application/x-www-form-urlencoded"})
@@ -60,7 +81,7 @@ def query(sparql, retries=4):
                 return list(csv.DictReader(io.StringIO(response.read().decode("utf-8"))))
         except Exception as error:  # timeouts and throttling: wait and retry
             print(f"  retry {attempt + 1}: {error}", file=sys.stderr)
-            time.sleep(10 * (attempt + 1))
+            time.sleep(15 * (attempt + 1))
     raise RuntimeError("Wikidata query failed")
 
 
@@ -136,10 +157,15 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--max-bytes", type=int, default=5_000_000)
     parser.add_argument("--output", default=OUTPUT)
+    parser.add_argument("--cache", default=os.path.join("/tmp", "reference-catalog-cache"),
+                        help="folder for cached query results, so a rerun resumes")
     args = parser.parse_args()
+    global CACHE_DIR
+    CACHE_DIR = args.cache
+    os.makedirs(CACHE_DIR, exist_ok=True)
 
-    ranges = [(1000, 1500), (1500, 1650), (1650, 1700), (1700, 1750), (1750, 1800), (1800, 1830),
-              (1830, 1860), (1860, 1880), (1880, 1900), (1900, 1925), (1925, 1950), (1950, 2005)]
+    # Small ranges keep each query under the endpoint's time limit.
+    ranges = [(1000, 1500), (1500, 1600)] + [(year, year + 10) for year in range(1600, 2000, 10)] + [(2000, 2010)]
 
     people = {}
     for start, end in ranges:

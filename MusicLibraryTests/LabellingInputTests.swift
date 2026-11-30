@@ -121,6 +121,34 @@ final class LabellingInputTests: XCTestCase {
         XCTAssertEqual(labels.category, .ensemble)
     }
 
+    // Found on real sample PDFs.
+
+    func testBassIsAVoiceNotAVoicingCode() {
+        XCTAssertEqual(StaffLabels.analyse(lines: ["Soprano", "Alto", "Tenor", "Bass", "Organ"]).voicing, "SATB + organ")
+    }
+
+    func testFullestSystemWins() {
+        // Dyson in F: a soprano solo on the first system, then the full choir.
+        let labels = StaffLabels.analyse(lines: ["Soprano", "Organ", "S.", "A.", "T.", "B.", "Org."])
+        XCTAssertEqual(labels.voicing, "SATB + organ")
+    }
+
+    func testMusicFontGlyphsAreIgnored() {
+        let labels = StaffLabels.analyse(lines: ["& b b c", "? b b ˙˙˙", "b", "I 2 2 S", "Hedwig's Theme", "A Q 4 3"])
+        XCTAssertTrue(labels.isEmpty, "\(labels)")
+        XCTAssertFalse(PageLayout.isReadable("œ . œ Jœ . œ œ j . œ"))
+        XCTAssertTrue(PageLayout.isReadable("Magnificat and Nunc Dimittis in F"))
+    }
+
+    func testLabelRunIntoTheMusicIsFound() {
+        let lines = [
+            TextLine(text: "Bethlehem Down", page: 0, x: 0.4, y: 0.05, width: 0.2, height: 0.02),
+            TextLine(text: "Soprano \u{00B0} b 6 ™", page: 0, x: 0.05, y: 0.15, width: 0.8, height: 0.02),
+            TextLine(text: "Alto", page: 0, x: 0.05, y: 0.2, width: 0.05, height: 0.02),
+        ]
+        XCTAssertEqual(PageLayout.sections(of: lines).staffLabels, ["Soprano", "Alto"])
+    }
+
     // MARK: - Categories
 
     func testCategoryFromVoicing() {
