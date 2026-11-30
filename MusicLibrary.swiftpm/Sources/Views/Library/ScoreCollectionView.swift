@@ -38,6 +38,7 @@ struct ScoreCollectionView: View {
     /// Scores waiting for the user to confirm deletion.
     @State private var pendingDeletion: [Score] = []
     @State private var isSelecting = false
+    @State private var exportRequest: ExportRequest?
     @State private var selection: Set<UUID> = []
 
     private var sort: ScoreSort {
@@ -91,6 +92,13 @@ struct ScoreCollectionView: View {
                     Button("Done") { endSelecting() }
                 }
                 ToolbarItemGroup(placement: .bottomBar) {
+                    Button {
+                        exportRequest = ExportRequest(scores: selectedScores(in: visible), name: title)
+                    } label: {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                    }
+                    .disabled(selection.isEmpty)
+                    Spacer()
                     addToSetlistMenu(for: selectedScores(in: visible))
                         .disabled(selection.isEmpty)
                     Spacer()
@@ -117,11 +125,17 @@ struct ScoreCollectionView: View {
                         } label: {
                             Label("Select", systemImage: "checkmark.circle")
                         }
+                        Button {
+                            exportRequest = ExportRequest(scores: visible, name: title)
+                        } label: {
+                            Label("Share All", systemImage: "square.and.arrow.up")
+                        }
                     }
                     if canImportHere { ImportMenu() }
                 }
             }
         }
+        .exportSheet($exportRequest)
         .onDrop(of: [.pdf], isTargeted: $isDropTargeted) { providers in
             DropImporter.importPDFs(from: providers, coordinator: coordinator)
             return true
@@ -350,6 +364,9 @@ struct ScoreCollectionView: View {
                 }
             }
             .disabled(appState.autoLabeler.isRunning)
+        }
+        Button("Share…", systemImage: "square.and.arrow.up") {
+            exportRequest = ExportRequest(scores: [score], name: score.displayTitle)
         }
         addToSetlistMenu(for: [score])
         Button("Select", systemImage: "checkmark.circle") {
