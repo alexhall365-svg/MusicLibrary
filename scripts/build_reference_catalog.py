@@ -124,22 +124,30 @@ def composers(start, end):
     }} GROUP BY ?c ?label ?family ?born ?died ?links""")
 
 
-def works(start, end):
-    """Works by composers born in [start, end); a range that times out is split in two."""
+def works(start, end, people):
+    """Works by composers born in [start, end). A range that times out is split in
+    two; a single year that still times out is fetched one composer at a time."""
     try:
-        return query(_works_query(start, end), retries=2 if end - start > 1 else 4)
+        return query(_works_query(start, end), retries=2)
     except RuntimeError:
-        if end - start <= 1:
-            raise
-        middle = (start + end) // 2
-        print(f"  splitting works {start}-{end}", file=sys.stderr)
-        return works(start, middle) + works(middle, end)
+        if end - start > 1:
+            middle = (start + end) // 2
+            print(f"  splitting works {start}-{end}", file=sys.stderr)
+            return works(start, middle, people) + works(middle, end, people)
+    rows = []
+    born = [qid for qid, person in people.items() if person["years"][:4] == str(start)]
+    print(f"  works {start}: {len(born)} composers one at a time", file=sys.stderr)
+    for qid in born:
+        rows += query(_works_query(start, end, composer=qid.rsplit("/", 1)[-1]), retries=4)
+    return rows
 
 
-def _works_query(start, end):
+def _works_query(start, end, composer=None):
+    # Kept byte-identical to earlier builds when no composer is given, so cached results are reused.
+    who = f"VALUES ?c {{ wd:{composer} }} " if composer else ""
     return (f"""
     SELECT ?w ?label ?c ?links ?code ?catLabel (GROUP_CONCAT(DISTINCT ?alt; separator="|") AS ?alts) WHERE {{
-      ?w wdt:P86 ?c . ?c wdt:P106 wd:Q36834 . {composer_filter(start, end)}
+      {who}?w wdt:P86 ?c . ?c wdt:P106 wd:Q36834 . {composer_filter(start, end)}
       ?c wikibase:sitelinks ?clinks FILTER(?clinks >= 4)
       ?w rdfs:label ?label FILTER(LANG(?label) = "en")
       ?w wikibase:sitelinks ?links
@@ -219,7 +227,7 @@ def main():
 
     pieces = {}
     for start, end in ranges:
-        rows = works(start, end)
+        rows = works(start, end, people)
         print(f"works {start}-{end}: {len(rows)}", file=sys.stderr)
         for row in rows:
             if row["c"] not in people:
