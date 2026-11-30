@@ -53,7 +53,7 @@ CATALOGUE_IN_TITLE = re.compile(
 CACHE_DIR = None
 
 
-def query(sparql, retries=5):
+def query(sparql, retries=4):
     """Runs a query, with a disk cache so an interrupted build can resume."""
     import hashlib
     import json
@@ -125,7 +125,19 @@ def composers(start, end):
 
 
 def works(start, end):
-    return query(f"""
+    """Works by composers born in [start, end); a range that times out is split in two."""
+    try:
+        return query(_works_query(start, end), retries=2 if end - start > 1 else 4)
+    except RuntimeError:
+        if end - start <= 1:
+            raise
+        middle = (start + end) // 2
+        print(f"  splitting works {start}-{end}", file=sys.stderr)
+        return works(start, middle) + works(middle, end)
+
+
+def _works_query(start, end):
+    return (f"""
     SELECT ?w ?label ?c ?links ?code ?catLabel (GROUP_CONCAT(DISTINCT ?alt; separator="|") AS ?alts) WHERE {{
       ?w wdt:P86 ?c . ?c wdt:P106 wd:Q36834 . {composer_filter(start, end)}
       ?c wikibase:sitelinks ?clinks FILTER(?clinks >= 4)
