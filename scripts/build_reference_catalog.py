@@ -157,6 +157,44 @@ def _works_query(start, end, composer=None):
     }} GROUP BY ?w ?label ?c ?links ?code ?catLabel""")
 
 
+def add_person(people, row):
+    surname, forenames = split_name(clean(row["label"]), clean(row.get("family")))
+    if not surname or len(surname) < 2:
+        return
+    others = set()
+    for alt in (row.get("alts") or "").split("|"):
+        alt_surname, _ = split_name(clean(alt), "")
+        if alt_surname and alt_surname.lower() != surname.lower() and len(alt_surname) > 3:
+            others.add(alt_surname)
+    born, died = year(row.get("born")), year(row.get("died"))
+    people[row["c"]] = {
+        "surname": surname, "forenames": forenames, "years": f"{born}–{died}" if died else born,
+        "others": sorted(others)[:4], "links": int(row.get("links") or 0),
+    }
+
+
+def composer_details(qids):
+    """Details of specific composers, for those a range query left out."""
+    values = " ".join("wd:" + qid.rsplit("/", 1)[-1] for qid in qids)
+    return query(f"""
+    SELECT ?c ?label ?family ?born ?died ?links (GROUP_CONCAT(DISTINCT ?alt; separator="|") AS ?alts)
+           (GROUP_CONCAT(DISTINCT ?g; separator="|") AS ?genres) (GROUP_CONCAT(DISTINCT ?j; separator="|") AS ?jobs) WHERE {{
+      VALUES ?c {{ {values} }}
+      # Many names now only have a "mul" (all languages) label, not an English one.
+      OPTIONAL {{ ?c rdfs:label ?en FILTER(LANG(?en) = "en") }}
+      OPTIONAL {{ ?c rdfs:label ?mul FILTER(LANG(?mul) = "mul") }}
+      BIND(COALESCE(?en, ?mul) AS ?label) FILTER(BOUND(?label))
+      OPTIONAL {{ ?c wdt:P569 ?born }}
+      OPTIONAL {{ ?c wdt:P570 ?died }}
+      OPTIONAL {{ ?c wikibase:sitelinks ?links }}
+      OPTIONAL {{ ?c wdt:P734 ?f . OPTIONAL {{ ?f rdfs:label ?fen FILTER(LANG(?fen) = "en") }}
+                 OPTIONAL {{ ?f rdfs:label ?fmul FILTER(LANG(?fmul) = "mul") }} BIND(COALESCE(?fen, ?fmul) AS ?family) }}
+      OPTIONAL {{ ?c skos:altLabel ?alt FILTER(LANG(?alt) IN ("en", "de", "mul")) }}
+      OPTIONAL {{ ?c wdt:P136 ?g }}
+      OPTIONAL {{ ?c wdt:P106 ?j }}
+    }} GROUP BY ?c ?label ?family ?born ?died ?links""")
+
+
 def year(value):
     match = re.match(r"-?(\d{3,4})", value or "")
     return match.group(1) if match else ""
@@ -211,38 +249,40 @@ def main():
         rows = composers(start, end)
         print(f"composers {start}-{end}: {len(rows)}", file=sys.stderr)
         for row in rows:
-            surname, forenames = split_name(clean(row["label"]), clean(row.get("family")))
-            if not surname or len(surname) < 2:
-                continue
-            others = set()
-            for alt in (row.get("alts") or "").split("|"):
-                alt_surname, _ = split_name(clean(alt), "")
-                if alt_surname and alt_surname.lower() != surname.lower() and len(alt_surname) > 3:
-                    others.add(alt_surname)
-            born, died = year(row["born"]), year(row.get("died"))
-            people[row["c"]] = {
-                "surname": surname, "forenames": forenames, "years": f"{born}–{died}" if died else born,
-                "others": sorted(others)[:4], "links": int(row["links"] or 0),
-            }
+            add_person(people, row)
 
-    pieces = {}
+    work_rows = []
     for start, end in ranges:
         rows = works(start, end, people)
         print(f"works {start}-{end}: {len(rows)}", file=sys.stderr)
-        for row in rows:
-            if row["c"] not in people:
+        work_rows += rows
+
+    # Wikidata sometimes returns a composer list with people missing (Stanford
+    # once went missing from the 1850s). Fetch anyone whose works came back but
+    # who isn't in the lists.
+    missing = sorted({row["c"] for row in work_rows} - set(people))
+    print(f"rescuing {len(missing)} composers missing from the lists", file=sys.stderr)
+    for start in range(0, len(missing), 150):
+        for row in composer_details(missing[start:start + 150]):
+            if int(year(row.get("born")) or 0) >= 1900 and is_popular(row):
                 continue
-            title, catalogue = catalogue_for(clean(row["label"]), clean(row.get("code")), clean(row.get("catLabel")))
-            if len(title) < 3 or re.match(r"^Q\d+$", title):
-                continue
-            key = row["w"]
-            links = int(row["links"] or 0)
-            existing = pieces.get(key)
-            if existing and (existing["catalogue"] or not catalogue):
-                continue
-            others = [clean(a) for a in (row.get("alts") or "").split("|") if clean(a) and clean(a) != title][:3]
-            pieces[key] = {"composer": row["c"], "title": title, "catalogue": catalogue,
-                           "others": others, "links": links}
+            add_person(people, row)
+
+    pieces = {}
+    for row in work_rows:
+        if row["c"] not in people:
+            continue
+        title, catalogue = catalogue_for(clean(row["label"]), clean(row.get("code")), clean(row.get("catLabel")))
+        if len(title) < 3 or re.match(r"^Q\d+$", title):
+            continue
+        key = row["w"]
+        links = int(row["links"] or 0)
+        existing = pieces.get(key)
+        if existing and (existing["catalogue"] or not catalogue):
+            continue
+        others = [clean(a) for a in (row.get("alts") or "").split("|") if clean(a) and clean(a) != title][:3]
+        pieces[key] = {"composer": row["c"], "title": title, "catalogue": catalogue,
+                       "others": others, "links": links}
 
     # Most-linked works first, until the size budget is used.
     used_composers = sorted(people, key=lambda c: (-people[c]["links"], people[c]["surname"]))
