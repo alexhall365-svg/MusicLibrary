@@ -37,4 +37,8 @@ struct ReaderRequest: Identifiable {
     /// One score, or every score in a setlist (played in order).
     let scores: [Score]
     let startIndex: Int
+    /// For setlists: the pages each entry plays (one piece of a collection), nil for all.
+    var pageRanges: [Range<Int>?] = []
+    /// For a single score: the page to open at (from 0), e.g. a piece in a collection.
+    var startPage: Int?
 }

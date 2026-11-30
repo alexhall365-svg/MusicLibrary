@@ -17,6 +17,8 @@ final class AutoLabeler {
     private(set) var mode: Mode = .apply
     private(set) var done = 0
     private(set) var total = 0
+    /// True while looking for the pieces inside collections, after the quick labels.
+    private(set) var isScanningCollections = false
     /// A message shown when a run finishes, until dismissed.
     var summary: String?
 
@@ -58,51 +60,88 @@ final class AutoLabeler {
     private func run(context: ModelContext, appState: AppState) async {
         defer {
             isRunning = false
+            isScanningCollections = false
             task = nil
         }
-        guard let suggester = AppleIntelligence.makeSuggester() else {
+        let library = (try? context.fetch(FetchDescriptor<Score>())) ?? []
+        guard let pipeline = LabellingPipeline.appleIntelligence(library: library) else {
             summary = AppleIntelligence.status.message
             queue = []
             return
         }
 
         var entries: [ExchangeEntry] = []
+        var suggestions: [UUID: MetadataSuggestion] = [:]
+        var collectionScans: [UUID] = []
         var labelled = 0
         var uncertain = 0
         var failed = 0
+        var collections = 0
 
+        // 1. Every score gets its quick labels first.
         while !queue.isEmpty && !cancelRequested {
             let id = queue.removeFirst()
             defer { done += 1 }
             guard let score = fetchScore(id, context: context), CloudSync.shared.canEdit(score) else { continue }
 
-            if score.extractedText == nil {
-                let text = await TextExtractor.extractText(from: score.fileURL)
-                guard !score.isDeleted else { continue }
-                score.extractedText = text
-            }
-            let input = SuggestionInput(fileName: score.originalFileName, extractedText: score.extractedText)
-            guard let suggestion = await suggester.suggest(for: input) else {
+            guard let result = await pipeline.label(fileURL: score.fileURL, fileName: score.originalFileName) else {
                 failed += 1
                 continue
             }
             guard !score.isDeleted else { continue }
+            if score.extractedText == nil { score.extractedText = result.extractedText }
 
+            let suggestion = result.suggestion
             let isUncertain = AutoLabelLogic.isUncertain(suggestion)
             switch mode {
             case .apply:
                 score.metadata = AutoLabelLogic.merged(suggestion.metadata, into: score.metadata)
                 score.labelStatus = isUncertain ? .autoUncertain : .auto
             case .review:
-                entries.append(AutoLabelLogic.exchangeEntry(
-                    id: score.id, fileName: score.originalFileName, sha256: score.contentHash,
-                    base: score.metadata, suggestion: suggestion))
+                suggestions[id] = suggestion
             }
+            if result.shouldScanForPieces { collectionScans.append(id) }
             labelled += 1
             if isUncertain { uncertain += 1 }
             if labelled % 10 == 0 { try? context.save() }
         }
         try? context.save()
+
+        // 2. Then, only where a quick check suggested it, look for pieces inside.
+        if !collectionScans.isEmpty && !cancelRequested {
+            isScanningCollections = true
+            for id in collectionScans where !cancelRequested {
+                guard let score = fetchScore(id, context: context) else { continue }
+                let items = await pipeline.scanForPieces(fileURL: score.fileURL)
+                guard !items.isEmpty, !score.isDeleted else { continue }
+                collections += 1
+                let pdfTitle = await LabellingPipeline.read(score.fileURL)?.title
+                switch mode {
+                case .apply:
+                    var suggestion = MetadataSuggestion(metadata: score.metadata, confidence: ["*": 1], source: "Apple Intelligence")
+                    LabellingPipeline.applyContents(items, to: &suggestion, fileName: score.originalFileName, pdfTitle: pdfTitle)
+                    score.metadata = suggestion.metadata
+                    if score.labelStatus == .auto { uncertain += 1 }
+                    score.labelStatus = .autoUncertain
+                case .review:
+                    if var suggestion = suggestions[id] {
+                        LabellingPipeline.applyContents(items, to: &suggestion, fileName: score.originalFileName, pdfTitle: pdfTitle)
+                        suggestions[id] = suggestion
+                    }
+                }
+            }
+            try? context.save()
+        }
+
+        if mode == .review {
+            for (id, suggestion) in suggestions {
+                guard let score = fetchScore(id, context: context) else { continue }
+                entries.append(AutoLabelLogic.exchangeEntry(
+                    id: score.id, fileName: score.originalFileName, sha256: score.contentHash,
+                    base: score.metadata, suggestion: suggestion))
+            }
+            entries.sort { $0.file ?? "" < $1.file ?? "" }
+        }
 
         let stopped = cancelRequested && !queue.isEmpty
         queue = []
@@ -110,6 +149,7 @@ final class AutoLabeler {
         switch mode {
         case .apply:
             var lines = ["Apple Intelligence filled in \(labelled) score\(labelled == 1 ? "" : "s")."]
+            if collections > 0 { lines.append("Found \(collections) collection\(collections == 1 ? "" : "s") of several pieces.") }
             if uncertain > 0 { lines.append("\(uncertain) to check under Needs Details.") }
             if failed > 0 { lines.append("\(failed) couldn't be read.") }
             if stopped { lines.append("Stopped early.") }

@@ -58,6 +58,16 @@ enum AppleIntelligence {
         return nil
     }
 
+    /// Reads piece headings when scanning a collection, or nil when unavailable.
+    static func makeHeadingReader() -> (any CollectionHeadingReader)? {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *), status.isAvailable {
+            return AppleIntelligenceHeadingReader()
+        }
+        #endif
+        return nil
+    }
+
     static let autoLabelOnImportKey = "appleIntelligence.autoLabelOnImport"
 
     /// Whether new imports are labelled automatically (on by default).

@@ -230,7 +230,9 @@ struct AutoLabelBanner: View {
                     Image(systemName: "sparkles")
                         .foregroundStyle(Color.accentColor)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Apple Intelligence: \(min(labeler.done + 1, labeler.total)) of \(labeler.total)")
+                        Text(labeler.isScanningCollections
+                             ? "Apple Intelligence: looking for pieces in collections"
+                             : "Apple Intelligence: \(min(labeler.done + 1, labeler.total)) of \(labeler.total)")
                             .font(.footnote.weight(.semibold))
                             .monospacedDigit()
                             .lineLimit(1)

@@ -17,7 +17,7 @@ enum ScoreSort: String, CaseIterable, Identifiable {
 }
 
 enum FacetKind: String, CaseIterable, Identifiable, Hashable {
-    case composer, genre, scoring, tag
+    case composer, genre, category, tag
 
     var id: String { rawValue }
 
@@ -25,7 +25,7 @@ enum FacetKind: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .composer: return "Composer"
         case .genre: return "Genre"
-        case .scoring: return "Voicing"
+        case .category: return "Category"
         case .tag: return "Tag"
         }
     }
@@ -34,7 +34,7 @@ enum FacetKind: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .composer: return "Composers"
         case .genre: return "Genres"
-        case .scoring: return "Voicing & Instruments"
+        case .category: return "Categories"
         case .tag: return "Tags"
         }
     }
@@ -43,7 +43,7 @@ enum FacetKind: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .composer: return "person.2"
         case .genre: return "square.grid.2x2"
-        case .scoring: return "pianokeys"
+        case .category: return "pianokeys"
         case .tag: return "tag"
         }
     }
@@ -78,12 +78,43 @@ enum LibraryFilter {
     static func matches(_ score: Score, search: String) -> Bool {
         let tokens = search.split(whereSeparator: { $0.isWhitespace }).map(String.init)
         guard !tokens.isEmpty else { return true }
+        let category = ScoreCategory.derive(scoring: score.scoring, genre: score.genre)?.label ?? ""
         let fields = [
-            score.displayTitle, score.composer, score.catalogueNumber, score.scoring,
+            score.displayTitle, score.composer, score.catalogueNumber, score.scoring, category,
             score.key, score.genre, score.notes, score.originalFileName,
         ] + score.tags + Array(score.extraFields.values)
-        return tokens.allSatisfy { token in
+        let matchesScore = tokens.allSatisfy { token in
             fields.contains { $0.range(of: token, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        }
+        return matchesScore || !matchingContents(score, search: search).isEmpty
+    }
+
+    /// Pieces inside a collection that match a search: every word must appear in
+    /// the piece's title, composer, arranger or catalogue number.
+    static func matchingContents(_ score: Score, search: String) -> [ContentsItem] {
+        guard score.isCollection else { return [] }
+        let tokens = search.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        guard !tokens.isEmpty else { return [] }
+        return score.contents.filter { item in
+            let fields = [item.title, item.composer, item.arranger, item.catalogueNumber]
+            return tokens.allSatisfy { token in
+                fields.contains { $0.range(of: token, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+            }
+        }
+    }
+
+    /// Pieces inside a collection that belong under a facet (a composer or genre).
+    static func matchingContents(_ score: Score, facet: Facet) -> [ContentsItem] {
+        guard score.isCollection else { return [] }
+        return score.contents.filter { item in
+            switch facet.kind {
+            case .composer:
+                return [item.composer, item.arranger].contains { same(ComposerNames.normalized($0), facet.value) }
+            case .genre:
+                return same(GenreNames.normalized(item.genre, title: item.title), facet.value)
+            case .category, .tag:
+                return false
+            }
         }
     }
 
@@ -133,12 +164,20 @@ enum LibraryFilter {
     static func values(of kind: FacetKind, for score: Score) -> [String] {
         let raw: [String]
         switch kind {
-        case .composer: raw = [ComposerNames.normalized(score.composer)]
-        case .genre: raw = [GenreNames.normalized(score.genre, title: score.title)]
-        case .scoring: raw = [ScoringNames.normalized(score.scoring)]
+        case .composer:
+            // A collection is also listed under each composer and arranger inside it.
+            raw = [ComposerNames.normalized(score.composer)]
+                + score.contents.flatMap { [ComposerNames.normalized($0.composer), ComposerNames.normalized($0.arranger)] }
+                + [score.extraFields[LabelConsistency.arrangerField].map(ComposerNames.normalized) ?? ""]
+        case .genre:
+            raw = [GenreNames.normalized(score.genre, title: score.title)]
+                + score.contents.map { GenreNames.normalized($0.genre, title: $0.title) }
+        case .category:
+            raw = [ScoreCategory.derive(scoring: score.scoring, genre: score.genre)?.label ?? ""]
         case .tag: raw = score.tags
         }
-        return raw.map(\.trimmed).filter { !$0.isEmpty }
+        var seen = Set<String>()
+        return raw.map(\.trimmed).filter { !$0.isEmpty && !["Various"].contains($0) && seen.insert($0.lowercased()).inserted }
     }
 
     private static func compare(_ a: String, _ b: String) -> Bool {

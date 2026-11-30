@@ -13,7 +13,20 @@ struct ContentsItem: Codable, Equatable, Hashable, Sendable, Identifiable {
     /// The page the piece starts on, counting from 1. 0 when not known.
     var page: Int = 0
 
-    var id: String { "\(page)|\(title)" }
+    /// Identity for lists while editing; not stored and not compared.
+    var id = UUID()
+
+    static func == (lhs: ContentsItem, rhs: ContentsItem) -> Bool {
+        lhs.title == rhs.title && lhs.composer == rhs.composer && lhs.arranger == rhs.arranger
+            && lhs.catalogueNumber == rhs.catalogueNumber && lhs.genre == rhs.genre
+            && lhs.scoring == rhs.scoring && lhs.page == rhs.page
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(title)
+        hasher.combine(composer)
+        hasher.combine(page)
+    }
 
     /// The page index (from 0) to open at.
     var pageIndex: Int { max(page - 1, 0) }

@@ -316,7 +316,7 @@ struct ScoreCollectionView: View {
             Button { tapped(score) } label: {
                 HStack(spacing: 12) {
                     if isSelecting { SelectionMark(isSelected: selection.contains(score.id)) }
-                    ScoreListRow(score: score)
+                    ScoreListRow(score: score, matchingPieces: matchingPieces(of: score))
                 }
             }
             .buttonStyle(.plain)
@@ -381,7 +381,21 @@ struct ScoreCollectionView: View {
     }
 
     private func open(_ score: Score) {
-        appState.readerRequest = ReaderRequest(scores: [score], startIndex: 0)
+        // Found by a piece inside a collection: open at that piece.
+        let piece = matchingPieces(of: score).first { $0.page > 0 }
+        appState.readerRequest = ReaderRequest(scores: [score], startIndex: 0, startPage: piece?.pageIndex)
+    }
+
+    /// Pieces inside a collection that the search or the browsed composer/genre matched.
+    private func matchingPieces(of score: Score) -> [ContentsItem] {
+        guard score.isCollection else { return [] }
+        if !searchText.trimmed.isEmpty {
+            return LibraryFilter.matchingContents(score, search: searchText)
+        }
+        if case .facet(let facet) = scope {
+            return LibraryFilter.matchingContents(score, facet: facet)
+        }
+        return []
     }
 }
 
@@ -432,6 +446,10 @@ struct ScoreGridItem: View {
 
 struct ScoreListRow: View {
     let score: Score
+    /// A piece inside the collection to show instead (setlist entries).
+    var piece: ContentsItem? = nil
+    /// Pieces inside the collection that matched a search or browse.
+    var matchingPieces: [ContentsItem] = []
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
@@ -442,13 +460,36 @@ struct ScoreListRow: View {
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                 .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
             VStack(alignment: .leading, spacing: 2) {
-                Text(score.displayTitle)
-                    .font(.body.weight(.medium))
-                    .lineLimit(1)
-                Text(score.subtitle.isEmpty ? "Unknown composer" : score.subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                if let piece {
+                    Text(piece.title)
+                        .font(.body.weight(.medium))
+                        .lineLimit(1)
+                    Text([piece.credit, "in \(score.displayTitle), p. \(piece.page)"].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                } else {
+                    Text(score.displayTitle)
+                        .font(.body.weight(.medium))
+                        .lineLimit(1)
+                    Text(score.subtitle.isEmpty ? "Unknown composer" : score.subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    if let first = matchingPieces.first {
+                        Label(matchingPieces.count == 1
+                              ? "Contains \(first.title)\(first.page > 0 ? ", p. \(first.page)" : "")"
+                              : "Contains \(first.title) and \(matchingPieces.count - 1) more",
+                              systemImage: "text.book.closed")
+                            .font(.caption)
+                            .foregroundStyle(Color.accentColor)
+                            .lineLimit(1)
+                    } else if score.isCollection {
+                        Label("\(score.contents.count) pieces", systemImage: "text.book.closed")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+                }
             }
             Spacer()
             if !score.scoring.isEmpty && sizeClass != .compact {

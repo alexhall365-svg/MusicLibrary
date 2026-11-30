@@ -225,7 +225,7 @@ struct SetlistRecordValues: Codable, Equatable {
         name = setlist.name
         notes = setlist.notes
         createdAt = setlist.createdAt.timeIntervalSince1970.rounded(.down)
-        scoreIDs = setlist.orderedEntries.compactMap { $0.score?.id.uuidString }
+        scoreIDs = setlist.orderedEntries.compactMap(\.syncToken)
     }
 
     init(record: CKRecord) {
