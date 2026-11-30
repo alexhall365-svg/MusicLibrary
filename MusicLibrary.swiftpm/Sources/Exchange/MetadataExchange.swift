@@ -140,6 +140,8 @@ struct ExchangeMetadata: Codable, Equatable {
     var tags: [String]?
     var notes: String?
     var extra: [String: String]?
+    /// Pieces inside a collection PDF. An empty list clears the contents.
+    var contents: [ContentsItem]?
 
     init(
         title: String? = nil,
@@ -150,7 +152,8 @@ struct ExchangeMetadata: Codable, Equatable {
         genre: String? = nil,
         tags: [String]? = nil,
         notes: String? = nil,
-        extra: [String: String]? = nil
+        extra: [String: String]? = nil,
+        contents: [ContentsItem]? = nil
     ) {
         self.title = title
         self.composer = composer
@@ -161,6 +164,7 @@ struct ExchangeMetadata: Codable, Equatable {
         self.tags = tags
         self.notes = notes
         self.extra = extra
+        self.contents = contents
     }
 
     init(_ metadata: ScoreMetadata) {
@@ -173,12 +177,13 @@ struct ExchangeMetadata: Codable, Equatable {
             genre: metadata.genre,
             tags: metadata.tags,
             notes: metadata.notes,
-            extra: metadata.extra.isEmpty ? nil : metadata.extra
+            extra: metadata.extra.isEmpty ? nil : metadata.extra,
+            contents: metadata.contents.isEmpty ? nil : metadata.contents
         )
     }
 
     enum CodingKeys: String, CodingKey {
-        case title, composer, catalogueNumber, scoring, key, genre, tags, notes, extra
+        case title, composer, catalogueNumber, scoring, key, genre, tags, notes, extra, contents
     }
 
     /// Returns `base` with every provided field replaced.
@@ -197,6 +202,7 @@ struct ExchangeMetadata: Codable, Equatable {
         if let tags { result.tags = tags }
         if let notes { result.notes = notes }
         if let extra { result.extra.merge(extra) { _, new in new } }
+        if let contents { result.contents = contents }
         return result.normalized()
     }
 }
@@ -224,6 +230,7 @@ extension ExchangeMetadata {
         notes = string("notes")
         tags = (try? container.decodeIfPresent(FlexibleStringList.self, forKey: AnyCodingKey("tags")))?.values
         extra = (try? container.decodeIfPresent([String: String].self, forKey: AnyCodingKey("extra"))) ?? nil
+        contents = (try? container.decodeIfPresent([ContentsItem].self, forKey: AnyCodingKey("contents"))) ?? nil
     }
 }
 

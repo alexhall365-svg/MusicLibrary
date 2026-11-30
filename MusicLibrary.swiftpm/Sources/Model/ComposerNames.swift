@@ -134,6 +134,16 @@ enum ComposerNames {
         return format(tidyCase(surname), tidyForenames(forenames))
     }
 
+    /// True when the surname belongs to a composer in the built-in list or the
+    /// reference catalogue.
+    static func isKnown(_ name: String) -> Bool {
+        let text = name.trimmed
+        guard !text.isEmpty, standardNames[fold(text)] == nil else { return false }
+        let surname = split(text).surname
+        let key = aliases[fold(surname)] ?? fold(surname)
+        return knownBySurname[key] != nil || ReferenceCatalog.shared.isKnownComposer(surname: surname)
+    }
+
     /// A key for grouping names that refer to the same person.
     static func groupingKey(_ raw: String) -> String {
         fold(normalized(raw))

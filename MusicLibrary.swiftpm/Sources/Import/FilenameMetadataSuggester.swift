@@ -8,12 +8,9 @@ struct FilenameMetadataSuggester: MetadataSuggester {
     }
 
     static func parse(fileName: String) -> ScoreMetadata {
-        var name = (fileName as NSString).deletingPathExtension
-        // IMSLP downloads start with "IMSLP12345-PMLP67890-": not part of the name.
-        name = name.replacingOccurrences(
-            of: #"(?i)\b(IMSLP|PMLP)\d+[-_ ]*"#, with: "", options: .regularExpression)
-        name = name.replacingOccurrences(of: "_", with: " ")
-        name = collapseWhitespace(name)
+        // Without download-site junk, IMSLP numbers, copy numbers, and with words
+        // joined by dashes or underscores split apart.
+        var name = collapseWhitespace(NameCleaning.cleanFileName(fileName))
 
         var metadata = ScoreMetadata()
         if let found = findCatalogueNumber(in: name) {

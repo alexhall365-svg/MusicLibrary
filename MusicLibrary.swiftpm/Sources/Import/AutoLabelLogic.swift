@@ -41,6 +41,8 @@ enum AutoLabelLogic {
         if !suggested.scoring.isEmpty { result.scoring = suggested.scoring }
         if !suggested.key.isEmpty { result.key = suggested.key }
         if !suggested.genre.isEmpty { result.genre = suggested.genre }
+        if !suggested.contents.isEmpty { result.contents = suggested.contents }
+        result.extra.merge(suggested.extra.filter { base.extra[$0.key]?.isEmpty ?? true }) { _, new in new }
         if result.notes.isEmpty { result.notes = suggested.notes }
         result.tags = base.tags + suggested.tags
         return result.normalized()
