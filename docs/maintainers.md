@@ -17,10 +17,17 @@ How Quire is built, signed, released and configured. Builds run on GitHub Action
 | Workflow | Trigger | What it does |
 |---|---|---|
 | **CI** | Push, pull request | Builds the Swift Playgrounds package and the Xcode project, runs the unit tests |
-| **TestFlight** | Manual; monthly | Archives, signs (with iCloud and push entitlements, verified before upload) and uploads to App Store Connect |
+| **TestFlight** | Manual; monthly (skipped if a build is under 60 days old) | Checks the build includes everything already on TestFlight, then archives, signs (with iCloud and push entitlements, verified before upload) and uploads to App Store Connect |
 | **CloudKit Schema** | Manual | Validates and imports `CloudKit/schema.ckdb` into the Development environment |
 | **Screenshots** | Manual | Captures App Store screenshots on iPhone and iPad simulators, optionally with public-domain scores |
 | **TestFlight Crashes** | Manual | Prints the technical part of recent TestFlight crash reports (no tester details) |
+
+### TestFlight safety check
+TestFlight installs the build with the highest number, so a build made from older code would quietly take features away from testers. Before every TestFlight build, a quick check compares it with the last successful upload:
+- If the last upload contains changes this build lacks, the run **stops** and lists the missing commits. Merge that work in first, or tick **Allow a build that lacks changes already on TestFlight** if that really is intended.
+- The **monthly** run (which only stops builds expiring after 90 days) is **skipped** when the last upload is under 60 days old.
+
+Build from the main branch once work is merged; build from a pull request's branch only to test it before merging.
 
 ### TestFlight options
 - **Give every tester Pro:** off by default. When off, only `PRO_OWNERS` have Pro, and purchases are blocked in TestFlight builds.
