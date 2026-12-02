@@ -19,7 +19,7 @@ final class MetadataExchangeTests: XCTestCase {
             ],
             exportedAt: Date(timeIntervalSince1970: 1_700_000_000),
             generator: "Tests",
-            instructionsForClaude: "Do things"
+            instructionsForAI: "Do things"
         )
         let decoded = try MetadataExchangeCodec.decode(MetadataExchangeCodec.encode(file))
         XCTAssertEqual(decoded, file)

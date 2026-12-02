@@ -259,6 +259,9 @@ enum CollectionDetector {
         guard (1...5).contains(words.count), !words.contains(where: nonNameWords.contains) else { return "" }
         let normalized = ComposerNames.normalized(text)
         if let canonical = canonicalName(normalized) { return canonical }
+        // A single word is only a name when it's a well-known composer in the app's
+        // own list ("Bach"), never just any surname in the large reference list.
+        if words.count == 1 { return ComposerNames.isWellKnown(normalized) ? normalized : "" }
         if ComposerNames.isKnown(normalized) { return normalized }
         // Someone not in the reference list: needs a forename and a surname, capitalised.
         let displayWords = normalized.replacingOccurrences(of: ",", with: " ").split(separator: " ")
@@ -267,17 +270,18 @@ enum CollectionDetector {
     }
 
     /// The reference catalogue's form of a composer's name, when the surname and
-    /// forenames clearly point to one person.
+    /// forenames clearly point to one person ("Davies, H. Walford" → "Davies, Walford").
+    /// Only the catalogue's main surnames count here, not older or other names.
     static func canonicalName(_ name: String) -> String? {
         let parts = name.split(separator: ",", maxSplits: 1).map { String($0).trimmed }
-        guard let surname = parts.first, !surname.isEmpty else { return nil }
+        guard let surname = parts.first, !surname.isEmpty, parts.count == 2, !parts[1].isEmpty else { return nil }
+        let folded = ComposerNames.fold(surname)
         let candidates = ReferenceCatalog.shared.composers(withSurname: surname)
-        guard !candidates.isEmpty else { return nil }
-        let given = parts.count > 1 ? Set(ReferenceCatalog.orderedWords(in: parts[1]).filter { $0.count > 1 }) : []
-        if given.isEmpty { return candidates.count == 1 ? candidates[0].name : nil }
+            .filter { ComposerNames.fold($0.surname) == folded }
         let matching = candidates.filter { candidate in
-            let theirs = Set(ReferenceCatalog.orderedWords(in: candidate.forenames).filter { $0.count > 1 })
-            return !theirs.isEmpty && (theirs.isSubset(of: given) || given.isSubset(of: theirs))
+            let theirs = candidate.name
+            return ComposerNames.fold(theirs) == ComposerNames.fold(name)
+                || ComposerNames.isVariant(theirs, of: name) || ComposerNames.isVariant(name, of: theirs)
         }
         return matching.count == 1 ? matching[0].name : nil
     }

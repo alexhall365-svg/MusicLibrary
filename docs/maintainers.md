@@ -55,7 +55,17 @@ To measure labelling, use **Settings → Auto-Label → Labelling Test** on a de
 App Store metadata (description, keywords, review notes, privacy answers) is kept in [app-store-listing.md](app-store-listing.md).
 
 ## In-app purchase
-Non-consumable `pro_unlock`, Family Sharing on. Pro includes Apple Intelligence labelling, hosting shared groups and Find Duplicates. Offer codes can grant Pro without payment once the purchase is live.
+Non-consumable `pro_unlock`, Family Sharing on. Pro includes Apple Intelligence labelling, labelling with an AI assistant (export, then import the reply), hosting shared groups and Find Duplicates.
+
+### Giving Pro away (offer codes)
+Offer codes give `pro_unlock` free to people you choose. They work once the purchase is approved and the app is live on the App Store (not in TestFlight).
+1. App Store Connect → **Apps** → Quire → **In-App Purchases** → **Pro Unlock** → **Offer Codes** → **Create Offer Code**. Name it, set the price to **free**, and choose who can redeem (new, existing or all customers).
+2. Choose the codes:
+   - **One-time-use codes:** a batch of unique codes (up to 25,000 per quarter), downloaded as a file. Give each person one code.
+   - **Custom code:** one memorable code (e.g. `STPETERSCHOIR`) with a redemption limit, for a group.
+3. People redeem in the app (Pro screen → **Redeem Code**), through a link (`https://apps.apple.com/redeem?ctx=offercodes&id=APP_ID&code=CODE`), or in the App Store app (account → Redeem Gift Card or Code).
+
+Codes can have an expiry date and can be deactivated in App Store Connect. Owners listed in the `PRO_OWNERS` secret always have Pro without a code; TestFlight builds can give every tester Pro with the **Give every tester Pro** option.
 
 ## Troubleshooting
 | Symptom | Cause |

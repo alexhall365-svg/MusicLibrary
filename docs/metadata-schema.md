@@ -47,7 +47,7 @@ This JSON format describes scores in an import package: a folder of PDFs plus a 
 | `scores[].metadata.contents` | no | For a collection PDF (a carol book, a service booklet): the pieces inside, as a list of `{ "title", "composer", "arranger", "catalogueNumber", "genre", "scoring", "page" }`. Only `title` is needed; `page` is the PDF page the piece starts on, counting from 1. Replaces the existing contents; `[]` clears them. Each piece can then be found by searching, under its composer, and added to setlists on its own. |
 | `scores[].confidence` | no | 0–1 per field name, or one number for all fields. Below 0.7 is highlighted for review. `"high"/"medium"/"low"` and percentages are also accepted. |
 | `scores[].flags` | no | Notes for the reviewer; any flag highlights the score. |
-| `text`, `pageCount`, `suggestedFileName`, `generator`, `exportedAt` | no | Informational; ignored on import. |
+| `text`, `pdfTitle`, `pageCount`, `suggestedFileName`, `generator`, `exportedAt`, `instructionsForAI` | no | Informational; ignored on import. Exports for labelling with an AI assistant include page text, useful built-in PDF titles and `instructionsForAI` (older files may say `instructionsForClaude`). |
 
 ### Collections
 A PDF holding several pieces stays one score. Give it a title for the whole book and list the pieces:

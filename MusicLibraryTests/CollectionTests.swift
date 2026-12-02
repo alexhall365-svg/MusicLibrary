@@ -68,7 +68,8 @@ final class CollectionTests: XCTestCase {
             line("Robert Lucas Pearsall", x: 0.72, y: 0.07),
         ]
         let heading = CollectionDetector.heading(in: top, previousTitle: nil)
-        XCTAssertEqual(heading?.item.composer, "Pearsall, Robert Lucas")
+        // "Pearsall, Robert Lucas", or "… de" when the reference list is loaded.
+        XCTAssertTrue(heading?.item.composer.hasPrefix("Pearsall, Robert Lucas") ?? false, heading?.item.composer ?? "nil")
         XCTAssertEqual(heading?.isCertain, true)
         XCTAssertEqual(CollectionDetector.parseCredit("15th century").composer, "Traditional")
     }

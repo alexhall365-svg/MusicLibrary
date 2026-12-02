@@ -1,7 +1,8 @@
 import Foundation
 
-// The JSON format for import packages (a folder of PDFs plus metadata.json).
-// Older files may contain instructionsForClaude, which is read and ignored. Documented in
+// The JSON format for import packages (a folder of PDFs plus metadata.json) and
+// for labelling with an external AI assistant (exports carry instructionsForAI;
+// older files may say instructionsForClaude). Documented in
 // docs/metadata-schema.md. Decoding is deliberately forgiving because the JSON
 // is often written by hand or by a language model.
 
@@ -13,25 +14,27 @@ struct MetadataExchangeFile: Codable, Equatable {
     var version: Int
     var exportedAt: Date?
     var generator: String?
-    var instructionsForClaude: String?
+    /// Instructions for an external AI assistant (only in exports for labelling).
+    var instructionsForAI: String?
     var scores: [ExchangeEntry]
 
     init(
         scores: [ExchangeEntry],
         exportedAt: Date? = Date(),
         generator: String? = nil,
-        instructionsForClaude: String? = nil
+        instructionsForAI: String? = nil
     ) {
         self.schema = Self.schemaIdentifier
         self.version = Self.currentVersion
         self.exportedAt = exportedAt
         self.generator = generator
-        self.instructionsForClaude = instructionsForClaude
+        self.instructionsForAI = instructionsForAI
         self.scores = scores
     }
 
     enum CodingKeys: String, CodingKey {
-        case schema, version, exportedAt, generator, instructionsForClaude, scores
+        case schema, version, exportedAt, generator, instructionsForAI, scores
+        case legacyInstructions = "instructionsForClaude"
     }
 }
 
@@ -42,8 +45,19 @@ extension MetadataExchangeFile {
         version = (try? container.decodeIfPresent(Int.self, forKey: .version)) ?? Self.currentVersion
         exportedAt = (try? container.decodeIfPresent(Date.self, forKey: .exportedAt)) ?? nil
         generator = (try? container.decodeIfPresent(String.self, forKey: .generator)) ?? nil
-        instructionsForClaude = (try? container.decodeIfPresent(String.self, forKey: .instructionsForClaude)) ?? nil
+        instructionsForAI = ((try? container.decodeIfPresent(String.self, forKey: .instructionsForAI)) ?? nil)
+            ?? ((try? container.decodeIfPresent(String.self, forKey: .legacyInstructions)) ?? nil)
         scores = try container.decode([ExchangeEntry].self, forKey: .scores)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(schema, forKey: .schema)
+        try container.encode(version, forKey: .version)
+        try container.encodeIfPresent(exportedAt, forKey: .exportedAt)
+        try container.encodeIfPresent(generator, forKey: .generator)
+        try container.encodeIfPresent(instructionsForAI, forKey: .instructionsForAI)
+        try container.encode(scores, forKey: .scores)
     }
 }
 
@@ -58,6 +72,8 @@ struct ExchangeEntry: Codable, Equatable {
     var pageCount: Int?
     /// Text from the first pages (export only; ignored on import).
     var text: String?
+    /// The PDF's built-in title when it says something useful (export only).
+    var pdfTitle: String?
     var metadata: ExchangeMetadata
     /// 0...1 per field name. "*" applies to every field.
     var confidence: [String: Double]?
@@ -71,6 +87,7 @@ struct ExchangeEntry: Codable, Equatable {
         sha256: String? = nil,
         pageCount: Int? = nil,
         text: String? = nil,
+        pdfTitle: String? = nil,
         metadata: ExchangeMetadata = ExchangeMetadata(),
         confidence: [String: Double]? = nil,
         flags: [String]? = nil,
@@ -81,6 +98,7 @@ struct ExchangeEntry: Codable, Equatable {
         self.sha256 = sha256
         self.pageCount = pageCount
         self.text = text
+        self.pdfTitle = pdfTitle
         self.metadata = metadata
         self.confidence = confidence
         self.flags = flags
@@ -88,7 +106,7 @@ struct ExchangeEntry: Codable, Equatable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, file, sha256, pageCount, text, metadata, confidence, flags, suggestedFileName
+        case id, file, sha256, pageCount, text, pdfTitle, metadata, confidence, flags, suggestedFileName
     }
 
     func confidence(for field: MetadataField) -> Double? {
@@ -104,6 +122,7 @@ extension ExchangeEntry {
         sha256 = Self.string(container, .sha256)
         pageCount = (try? container.decodeIfPresent(Int.self, forKey: .pageCount)) ?? nil
         text = Self.string(container, .text)
+        pdfTitle = Self.string(container, .pdfTitle)
         if container.contains(.metadata) {
             metadata = try container.decode(ExchangeMetadata.self, forKey: .metadata)
         } else {

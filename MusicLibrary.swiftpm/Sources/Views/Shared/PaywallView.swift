@@ -31,6 +31,8 @@ struct PaywallView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         feature("sparkles", "Auto-label with Apple Intelligence",
                                 "New imports fill in their own titles, composers and more, privately on your device. Needs a device that supports Apple Intelligence: \(AppleIntelligence.supportedDevices).")
+                        feature("bubble.left.and.text.bubble.right", "Label with an AI assistant",
+                                "Send a file to an AI assistant you already use for the most careful labelling, then check every change. Works on any device.")
                         feature("person.3", "Host shared groups",
                                 "Share music, lists and your markings with a choir, band or orchestra. Joining a group is always free.")
                         feature("doc.on.doc", "Find duplicates",
@@ -118,7 +120,7 @@ struct PaywallView: View {
             Label {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(message).font(.callout.weight(.semibold))
-                    Text("Hosting shared groups and Find Duplicates work on any device. Labelling works on your other devices that support Apple Intelligence.")
+                    Text("Labelling with an AI assistant, hosting shared groups and Find Duplicates work on any device. Automatic labelling works on your other devices that support Apple Intelligence.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

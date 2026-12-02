@@ -90,6 +90,17 @@ struct AutoLabelView: View {
             }
             Section {
                 NavigationLink {
+                    ExternalAILabellingView()
+                } label: {
+                    Label("Label with an AI Assistant", systemImage: "bubble.left.and.text.bubble.right")
+                }
+            } header: {
+                Text("More Careful Labelling")
+            } footer: {
+                Text("Send a file to an AI assistant you already use, then check its suggestions here. Slower, but more accurate for tricky scores, and works on any device.")
+            }
+            Section {
+                NavigationLink {
                     LabellingTestView()
                 } label: {
                     Label("Labelling Test", systemImage: "checklist")

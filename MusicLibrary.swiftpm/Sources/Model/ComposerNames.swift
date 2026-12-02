@@ -134,6 +134,14 @@ enum ComposerNames {
         return format(tidyCase(surname), tidyForenames(forenames))
     }
 
+    /// True when the surname is in the app's own short list of well-known composers.
+    static func isWellKnown(_ name: String) -> Bool {
+        let text = name.trimmed
+        guard !text.isEmpty, standardNames[fold(text)] == nil else { return false }
+        let surname = split(text).surname
+        return knownBySurname[aliases[fold(surname)] ?? fold(surname)] != nil
+    }
+
     /// True when the surname belongs to a composer in the built-in list or the
     /// reference catalogue.
     static func isKnown(_ name: String) -> Bool {
