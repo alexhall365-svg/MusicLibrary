@@ -5,7 +5,7 @@ import Foundation
 enum ExternalAIInstructions {
     /// The short message the user sends with the file.
     static let chatMessage = """
-    Please label the scores in the attached sheet-music library file. Follow the "instructionsForAI" in the file and reply with only the JSON.
+    Please label the scores in the attached sheet-music library file. Follow the "instructionsForAI" in the file and reply with only the JSON. If a PDF of page tops is attached too, use it to list the pieces in the book.
     """
 
     static let labelling = """
@@ -20,10 +20,11 @@ enum ExternalAIInstructions {
     - genre: one of Anthem, Canticle, Motet, Mass, Psalm, Hymn, Responses, Carol, Introit, Song, Aria, Organ, Instrumental, Other. Every Magnificat, Nunc dimittis, Te Deum and Jubilate is a Canticle; an opera or oratorio solo is an Aria.
     - extra: keep any existing custom fields. Use "Arranger" for an arranger, harmoniser or editor ("Wood, Charles") and "Part of" for a larger work the piece comes from ("Messiah"). Don't invent other fields.
     - contents: only for a PDF holding several separate pieces (a carol book, a service booklet). A list of {"title", "composer", "arranger", "page"}, where "page" is the PDF page the piece starts on, counting from 1. Then the title is the book's title and the composer is the editor followed by " (ed.)", the one composer of every piece, or "Various". Leave contents out for a single piece, even one in several movements.
+    - Page images: an entry with "pageImages" is probably a book of several pieces. The PDF of that name, attached with this file, shows the top of every page of the book, each labelled "Page N". Go through every page: wherever a new piece starts (a title, usually with a composer or arranger), add it to contents with that page number. Running headers repeating the title of the piece in progress are not new pieces. Read titles and composers from the images; they are more reliable than "text".
     - tags and notes: leave out. The owner adds those by hand.
 
     Rules:
-    1. Keep "id", "sha256" and "file" exactly as given so the app can match your answers. Leave "text", "pdfTitle" and "pageCount" out of your reply.
+    1. Keep "id", "sha256" and "file" exactly as given so the app can match your answers. Leave "text", "pdfTitle", "pageCount" and "pageImages" out of your reply.
     2. Keep the reply short: in "metadata", include only the fields you fill in or change. A field you leave out is kept as it is.
     3. Don't guess wildly. If you're unsure of a field, give your best answer with a lower confidence. If you have no idea, use "".
     4. Add "confidence": an object with a number from 0 to 1 for each field you filled, e.g. {"title": 0.95, "composer": 0.6}.

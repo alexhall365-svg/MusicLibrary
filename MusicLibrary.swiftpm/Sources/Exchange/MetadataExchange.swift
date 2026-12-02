@@ -80,6 +80,8 @@ struct ExchangeEntry: Codable, Equatable {
     /// Things for the user to check.
     var flags: [String]?
     var suggestedFileName: String?
+    /// For an anthology: the name of the PDF of page tops sent with the export.
+    var pageImages: String?
 
     init(
         id: String? = nil,
@@ -91,7 +93,8 @@ struct ExchangeEntry: Codable, Equatable {
         metadata: ExchangeMetadata = ExchangeMetadata(),
         confidence: [String: Double]? = nil,
         flags: [String]? = nil,
-        suggestedFileName: String? = nil
+        suggestedFileName: String? = nil,
+        pageImages: String? = nil
     ) {
         self.id = id
         self.file = file
@@ -103,10 +106,11 @@ struct ExchangeEntry: Codable, Equatable {
         self.confidence = confidence
         self.flags = flags
         self.suggestedFileName = suggestedFileName
+        self.pageImages = pageImages
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, file, sha256, pageCount, text, pdfTitle, metadata, confidence, flags, suggestedFileName
+        case id, file, sha256, pageCount, text, pdfTitle, metadata, confidence, flags, suggestedFileName, pageImages
     }
 
     func confidence(for field: MetadataField) -> Double? {
@@ -138,6 +142,7 @@ extension ExchangeEntry {
         }
         flags = (try? container.decodeIfPresent(FlexibleStringList.self, forKey: .flags))?.values
         suggestedFileName = Self.string(container, .suggestedFileName)
+        pageImages = Self.string(container, .pageImages)
     }
 
     private static func string(_ container: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) -> String? {

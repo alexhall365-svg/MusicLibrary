@@ -12,7 +12,7 @@ struct ExternalAILabellingView: View {
     @AppStorage("labelling.onlyMissing") private var onlyMissing = true
     /// Small files: a reply for many scores is too long for most assistants.
     @AppStorage("labelling.scoresPerFile") private var batchSize = 20
-    @State private var exportedFiles: [URL] = []
+    @State private var exportedFiles: [ExportedFile] = []
     @State private var progressText: String?
     @State private var showingFileImporter = false
     @State private var copied = false
@@ -22,8 +22,11 @@ struct ExternalAILabellingView: View {
     /// PDF once (a score added to a group is also there as a group copy).
     private var scores: [Score] { LibraryFilter.uniqueByFile(allScores.filter { CloudSync.shared.canEdit($0) }) }
 
+    /// Anthologies get a file each (with page images); the rest share files.
     private var fileCount: Int {
-        targetScores.isEmpty ? 0 : (targetScores.count + batchSize - 1) / max(batchSize, 1)
+        let anthologies = targetScores.filter(MetadataExporter.isLikelyAnthology).count
+        let others = targetScores.count - anthologies
+        return anthologies + (others + batchSize - 1) / max(batchSize, 1)
     }
 
     private var targetScores: [Score] {
@@ -109,15 +112,28 @@ struct ExternalAILabellingView: View {
                     Text(progressText).foregroundStyle(.secondary)
                 }
             }
-            ForEach(exportedFiles, id: \.self) { url in
-                ShareLink(item: url) {
-                    Label(url.lastPathComponent, systemImage: "doc.text")
+            ForEach(exportedFiles) { file in
+                ShareLink(items: file.items) {
+                    if let title = file.title {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(title)
+                                Text("Book of pieces: file and page images, send both together")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: "books.vertical")
+                        }
+                    } else {
+                        Label(file.json.lastPathComponent, systemImage: "doc.text")
+                    }
                 }
             }
         } header: {
             Text("Step 1: Prepare the Files")
         } footer: {
-            Text("A large library is split into several small files, because a reply for many scores at once is too long for most assistants. Each file holds the scores' names and the text on their first pages (not the PDFs). Tap a file to share it with your AI assistant's app, or save it to Files.")
+            Text("A large library is split into several small files, because a reply for many scores at once is too long for most assistants. Each file holds the scores' names and the text on their first pages (not the PDFs). A book of several pieces gets its own file plus pictures of the top of every page, so the assistant can find each piece. Tap a file to share it with your AI assistant's app, or save it to Files.")
         }
     }
 
@@ -133,7 +149,7 @@ struct ExternalAILabellingView: View {
         } header: {
             Text("Step 2: Ask the Assistant")
         } footer: {
-            Text("For each file: start a new chat, attach the file, paste this message and send. The detailed instructions are inside the file.")
+            Text("For each file: start a new chat, attach the file (for a book, attach its page images too), paste this message and send. The detailed instructions are inside the file.")
         }
     }
 
@@ -175,11 +191,21 @@ struct ExternalAILabellingView: View {
         }
         progressText = "Writing files…"
         do {
-            exportedFiles = try MetadataExporter.writeFiles(
+            var files = try MetadataExporter.writeFiles(
                 for: list,
                 includeText: includeText,
                 batchSize: includeText ? max(batchSize, 1) : nil,
                 fileStem: stem)
+            // Pictures of the page tops for each book, one page at a time in the background.
+            for index in files.indices {
+                guard let destination = files[index].pageImages, let source = files[index].source else { continue }
+                progressText = "Making page images for \(files[index].title ?? "a book")…"
+                let made = await Task.detached(priority: .userInitiated) {
+                    (try? PageTopsSheet.write(from: source, to: destination)) != nil
+                }.value
+                if !made { files[index].pageImages = nil }
+            }
+            exportedFiles = files
         } catch {
             appState.alert = AppAlert(title: "Export Failed", message: error.localizedDescription)
         }
