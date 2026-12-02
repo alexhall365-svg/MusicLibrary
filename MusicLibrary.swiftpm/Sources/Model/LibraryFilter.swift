@@ -120,7 +120,10 @@ enum LibraryFilter {
     }
 
     static func matches(_ score: Score, facet: Facet) -> Bool {
-        values(of: facet.kind, for: score).contains { same($0, facet.value) }
+        values(of: facet.kind, for: score).contains { value in
+            same(value, facet.value)
+                || (facet.kind == .composer && ComposerNames.isVariant(value, of: facet.value))
+        }
     }
 
     static func sorted(_ scores: [Score], by sort: ScoreSort) -> [Score] {
@@ -154,8 +157,11 @@ enum LibraryFilter {
     static func facetValues(_ kind: FacetKind, in scores: [Score]) -> [FacetValue] {
         var counts: [String: Int] = [:]
         var display: [String: String] = [:]
+        // Variants of one composer's name are listed once, under the fullest form.
+        let merged = kind == .composer
+            ? ComposerNames.mergedNames(scores.flatMap { values(of: .composer, for: $0) }) : [:]
         for score in scores {
-            for value in values(of: kind, for: score) {
+            for value in Set(values(of: kind, for: score).map { merged[$0] ?? $0 }) {
                 let key = value.lowercased()
                 counts[key, default: 0] += 1
                 if display[key] == nil { display[key] = value }

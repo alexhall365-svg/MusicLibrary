@@ -6,7 +6,8 @@ import SwiftData
 enum LibraryMaintenance {
     private static let versionKey = "maintenance.version"
     /// 1: standard composer names, voicing, genres; IMSLP numbers removed.
-    /// 2: names inside collections that aren't composers (lyrics, labels) removed.
+    /// 2: names inside collections that aren't composers (lyrics, labels) removed,
+    ///    and variants of one composer's name stored in their fullest form.
     private static let currentVersion = 2
 
     static func runIfNeeded(context: ModelContext) {
@@ -24,8 +25,26 @@ enum LibraryMaintenance {
         }
         defaults.set(currentVersion, forKey: versionKey)
         if version < 2 {
+            mergeComposerVariants(scores, context: context)
             cleanCollectionNames(scores.filter(\.isCollection), context: context)
         }
+    }
+
+    /// "Davies, Walford" and "Davies, H. Walford" become one name (the fullest),
+    /// where they clearly mean the same person. Group music you can't edit is left alone.
+    private static func mergeComposerVariants(_ scores: [Score], context: ModelContext) {
+        let merged = ComposerNames.mergedNames(scores.map { ComposerNames.normalized($0.composer) })
+        var changed = false
+        for score in scores where CloudSync.shared.canEdit(score) {
+            let current = ComposerNames.normalized(score.composer)
+            if let fullest = merged[current], fullest != current {
+                var metadata = score.metadata
+                metadata.composer = fullest
+                score.metadata = metadata
+                changed = true
+            }
+        }
+        if changed { try? context.save() }
     }
 
     /// Checks composer and arranger names inside collections against the stricter

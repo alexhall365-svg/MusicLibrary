@@ -144,6 +144,58 @@ enum ComposerNames {
         return knownBySurname[key] != nil || ReferenceCatalog.shared.isKnownComposer(surname: surname)
     }
 
+    // MARK: - Variants of the same name
+
+    /// True when `short` is a less complete way of writing `full`: the same surname,
+    /// and each of its forenames or initials found in `full`, in order.
+    /// "Davies, Walford" and "Davies, H. Walford"; "Bach, J. S." and "Bach, Johann Sebastian".
+    static func isVariant(_ short: String, of full: String) -> Bool {
+        let a = nameParts(short), b = nameParts(full)
+        guard !a.surname.isEmpty, a.surname == b.surname, a.forenames != b.forenames, !b.forenames.isEmpty else { return false }
+        var index = 0
+        for token in a.forenames {
+            var found = false
+            while index < b.forenames.count {
+                let candidate = b.forenames[index]
+                index += 1
+                if token == candidate || (token.count == 1 && candidate.first == token.first) {
+                    found = true
+                    break
+                }
+            }
+            if !found { return false }
+        }
+        // Shorter, or the same length with initials where the other has names.
+        return a.forenames.count < b.forenames.count || a.forenames.joined().count < b.forenames.joined().count
+    }
+
+    /// For a set of names, the fullest form of each where the variants clearly mean
+    /// one person (never when a short name could be either of two people).
+    static func mergedNames(_ names: [String]) -> [String: String] {
+        let distinct = Array(Set(names.filter { !$0.isEmpty }))
+        let bySurname = Dictionary(grouping: distinct) { nameParts($0).surname }
+        var result: [String: String] = [:]
+        for (_, group) in bySurname {
+            for name in group {
+                let fuller = group.filter { isVariant(name, of: $0) }
+                // The fullest forms: those not themselves variants of another.
+                let fullest = fuller.filter { candidate in !fuller.contains { isVariant(candidate, of: $0) } }
+                result[name] = fullest.count == 1 ? fullest[0] : name
+            }
+        }
+        return result
+    }
+
+    private static func nameParts(_ name: String) -> (surname: String, forenames: [String]) {
+        let parts = name.split(separator: ",", maxSplits: 1).map { String($0) }
+        guard parts.count == 2 else { return ("", []) }
+        let forenames = fold(parts[1])
+            .split(whereSeparator: { $0 == " " || $0 == "." })
+            .map(String.init)
+            .filter { !$0.isEmpty && !particles.contains($0) }
+        return (fold(parts[0]), forenames)
+    }
+
     /// A key for grouping names that refer to the same person.
     static func groupingKey(_ raw: String) -> String {
         fold(normalized(raw))

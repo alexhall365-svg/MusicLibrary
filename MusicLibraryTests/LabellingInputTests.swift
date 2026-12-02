@@ -149,6 +149,28 @@ final class LabellingInputTests: XCTestCase {
         XCTAssertEqual(PageLayout.sections(of: lines).staffLabels, ["Soprano", "Alto"])
     }
 
+    // MARK: - Variants of one composer's name
+
+    func testNameVariantsAreTheSamePerson() {
+        XCTAssertTrue(ComposerNames.isVariant("Davies, Walford", of: "Davies, H. Walford"))
+        XCTAssertTrue(ComposerNames.isVariant("Shaw, Martin", of: "Shaw, Martin Fallas"))
+        XCTAssertTrue(ComposerNames.isVariant("Bach, J. S.", of: "Bach, Johann Sebastian"))
+        XCTAssertFalse(ComposerNames.isVariant("Bach, Johann Christian", of: "Bach, Johann Sebastian"))
+        XCTAssertFalse(ComposerNames.isVariant("Wood, Charles", of: "Wood, Haydn"))
+        XCTAssertFalse(ComposerNames.isVariant("Davies, H. Walford", of: "Davies, Walford"))
+    }
+
+    func testVariantsMergeOnlyWhenThereIsOnePerson() {
+        let merged = ComposerNames.mergedNames([
+            "Davies, Walford", "Davies, H. Walford", "Shaw, Martin", "Shaw, Martin Fallas",
+            "Bach, J.", "Bach, Johann Sebastian", "Bach, Johann Christian", "Traditional",
+        ])
+        XCTAssertEqual(merged["Davies, Walford"], "Davies, H. Walford")
+        XCTAssertEqual(merged["Shaw, Martin"], "Shaw, Martin Fallas")
+        XCTAssertEqual(merged["Bach, J."], "Bach, J.", "Could be either Bach")
+        XCTAssertEqual(merged["Traditional"], "Traditional")
+    }
+
     // MARK: - Categories
 
     func testCategoryFromVoicing() {
