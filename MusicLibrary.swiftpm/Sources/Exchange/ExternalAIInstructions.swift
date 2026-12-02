@@ -23,10 +23,11 @@ enum ExternalAIInstructions {
     - tags and notes: leave out. The owner adds those by hand.
 
     Rules:
-    1. Keep "id", "sha256" and "file" exactly as given so the app can match your answers. Leave "text" and "pdfTitle" out of your reply.
-    2. Don't guess wildly. If you're unsure of a field, give your best answer with a lower confidence. If you have no idea, use "".
-    3. Add "confidence": an object with a number from 0 to 1 for each field you filled, e.g. {"title": 0.95, "composer": 0.6}.
-    4. Add "flags": a list of short notes for anything the owner should check, e.g. "Composer unclear: Tallis or Byrd?". Use [] if there's nothing.
-    5. Reply with one JSON object with the same "schema" and "version" as this file and a "scores" array, and nothing else. Leave out "instructionsForAI".
+    1. Keep "id", "sha256" and "file" exactly as given so the app can match your answers. Leave "text", "pdfTitle" and "pageCount" out of your reply.
+    2. Keep the reply short: in "metadata", include only the fields you fill in or change. A field you leave out is kept as it is.
+    3. Don't guess wildly. If you're unsure of a field, give your best answer with a lower confidence. If you have no idea, use "".
+    4. Add "confidence": an object with a number from 0 to 1 for each field you filled, e.g. {"title": 0.95, "composer": 0.6}.
+    5. Add "flags": a list of short notes for anything the owner should check, e.g. "Composer unclear: Tallis or Byrd?". Use [] if there's nothing.
+    6. Reply with one JSON object with the same "schema" and "version" as this file and a "scores" array, and nothing else. Leave out "instructionsForAI". Label every score in the file; if your reply would be too long, finish the scores you can and say so in a last line after the JSON.
     """
 }

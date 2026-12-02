@@ -10,15 +10,21 @@ struct ExternalAILabellingView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \Score.dateAdded) private var allScores: [Score]
     @AppStorage("labelling.onlyMissing") private var onlyMissing = true
-    @AppStorage("labelling.batchSize") private var batchSize = 50
+    /// Small files: a reply for many scores is too long for most assistants.
+    @AppStorage("labelling.scoresPerFile") private var batchSize = 20
     @State private var exportedFiles: [URL] = []
     @State private var progressText: String?
     @State private var showingFileImporter = false
     @State private var copied = false
     @State private var showingPaywall = false
 
-    /// Scores this person can change (not music in a group they only view).
-    private var scores: [Score] { allScores.filter { CloudSync.shared.canEdit($0) } }
+    /// Scores this person can change (not music in a group they only view), each
+    /// PDF once (a score added to a group is also there as a group copy).
+    private var scores: [Score] { LibraryFilter.uniqueByFile(allScores.filter { CloudSync.shared.canEdit($0) }) }
+
+    private var fileCount: Int {
+        targetScores.isEmpty ? 0 : (targetScores.count + batchSize - 1) / max(batchSize, 1)
+    }
 
     private var targetScores: [Score] {
         onlyMissing ? scores.filter(\.needsAttention) : scores
@@ -36,6 +42,9 @@ struct ExternalAILabellingView: View {
                     .font(.callout)
                 Toggle("Only scores that need details", isOn: $onlyMissing)
                 LabeledContent("Scores", value: "\(targetScores.count)")
+                if fileCount > 1 {
+                    LabeledContent("Files", value: "\(fileCount)")
+                }
             }
 
             if !appState.pro.isPro {
@@ -83,15 +92,14 @@ struct ExternalAILabellingView: View {
     private var exportSection: some View {
         Section {
             Picker("Scores per file", selection: $batchSize) {
-                Text("25").tag(25)
-                Text("50").tag(50)
-                Text("100").tag(100)
-                Text("All in one").tag(0)
+                Text("10").tag(10)
+                Text("20").tag(20)
+                Text("30").tag(30)
             }
             Button {
                 withPro { Task { await export(targetScores, includeText: true, stem: "Scores to label") } }
             } label: {
-                Label("Prepare File", systemImage: "square.and.arrow.up")
+                Label(fileCount > 1 ? "Prepare \(fileCount) Files" : "Prepare File", systemImage: "square.and.arrow.up")
             }
             .disabled(targetScores.isEmpty || progressText != nil)
 
@@ -107,9 +115,9 @@ struct ExternalAILabellingView: View {
                 }
             }
         } header: {
-            Text("Step 1: Prepare a File")
+            Text("Step 1: Prepare the Files")
         } footer: {
-            Text("The file holds each score's name and the text on its first pages, so the assistant can identify it. The PDFs themselves aren't included. Tap a file to share it with your AI assistant's app, or save it to Files.")
+            Text("A large library is split into several small files, because a reply for many scores at once is too long for most assistants. Each file holds the scores' names and the text on their first pages (not the PDFs). Tap a file to share it with your AI assistant's app, or save it to Files.")
         }
     }
 
@@ -125,7 +133,7 @@ struct ExternalAILabellingView: View {
         } header: {
             Text("Step 2: Ask the Assistant")
         } footer: {
-            Text("Start a new chat, attach one file, paste this message and send. Use a new chat for each file. The detailed instructions are inside the file.")
+            Text("For each file: start a new chat, attach the file, paste this message and send. The detailed instructions are inside the file.")
         }
     }
 
@@ -150,7 +158,7 @@ struct ExternalAILabellingView: View {
         } header: {
             Text("Step 3: Check and Save")
         } footer: {
-            Text("You'll see every change before anything is saved. Anything the assistant was unsure about is highlighted.")
+            Text("Do this after each reply, then go on to the next file. You'll see every change before anything is saved, with anything the assistant was unsure about highlighted. If a reply was cut off, the scores it finished are still imported; send that file again in a new chat for the rest.")
         }
     }
 
@@ -170,7 +178,7 @@ struct ExternalAILabellingView: View {
             exportedFiles = try MetadataExporter.writeFiles(
                 for: list,
                 includeText: includeText,
-                batchSize: batchSize > 0 ? batchSize : nil,
+                batchSize: includeText ? max(batchSize, 1) : nil,
                 fileStem: stem)
         } catch {
             appState.alert = AppAlert(title: "Export Failed", message: error.localizedDescription)

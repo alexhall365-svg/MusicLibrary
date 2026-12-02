@@ -93,4 +93,23 @@ final class MetadataExchangeTests: XCTestCase {
         XCTAssertEqual(result.tags, ["Lent"])
         XCTAssertEqual(result.extra, ["Publisher": "OUP"])
     }
+
+    func testCutOffReplyKeepsTheCompleteScores() throws {
+        let reply = """
+        ```json
+        {"schema": "music-library-metadata", "version": 1, "scores": [
+          {"id": "A", "file": "a.pdf", "metadata": {"title": "Hear my prayer", "composer": "Purcell, Henry"}, "confidence": {"title": 0.9}},
+          {"id": "B", "file": "b.pdf", "metadata": {"title": "Expectans expectavi, with a brace } in it", "composer": "Wood, Charles"}},
+          {"id": "C", "file": "c.pdf", "metadata": {"title": "Bethlehem Do
+        """
+        let file = try MetadataExchangeCodec.decode(Data(reply.utf8))
+        XCTAssertEqual(file.scores.map(\.id), ["A", "B"])
+        XCTAssertEqual(file.scores[1].metadata.title, "Expectans expectavi, with a brace } in it")
+    }
+
+    func testExportInstructionsAskForShortReplies() {
+        XCTAssertTrue(ExternalAIInstructions.labelling.contains("include only the fields you fill in or change"))
+        XCTAssertFalse(ExternalAIInstructions.labelling.lowercased().contains("claude"))
+        XCTAssertFalse(ExternalAIInstructions.chatMessage.lowercased().contains("claude"))
+    }
 }

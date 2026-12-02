@@ -204,18 +204,3 @@ final class CollectionTests: XCTestCase {
         XCTAssertEqual(applied.contents.first?.page, 3)
     }
 }
-
-final class LabellingTestReportTests: XCTestCase {
-    func testCSVQuotesAndColumns() {
-        var metadata = ScoreMetadata(title: "Carols in the Park", composer: "Various", scoring: "Choir")
-        metadata.contents = [ContentsItem(title: "Away in a manger", page: 3), ContentsItem(title: "Deck the hall, \"Welsh\"", page: 9)]
-        let csv = LabellingTestReport.csv([
-            LabellingTestRow(fileName: "Christmas 2.pdf", metadata: metadata, confidence: 0.6, scannedForPieces: true, labelSeconds: 2.04, scanSeconds: 11.5),
-            LabellingTestRow(fileName: "broken.pdf", failed: true),
-        ])
-        let lines = csv.components(separatedBy: "\r\n")
-        XCTAssertEqual(lines[0].components(separatedBy: ",").count, LabellingTestReport.columns.count)
-        XCTAssertTrue(lines[1].hasPrefix("Christmas 2.pdf,Carols in the Park,Various,,,Choir,Choir,,,,Yes,\"p. 3 Away in a manger\np. 9 Deck the hall, \"\"Welsh\"\"\",0.60"))
-        XCTAssertTrue(csv.contains("broken.pdf,(couldn't be read)"))
-    }
-}

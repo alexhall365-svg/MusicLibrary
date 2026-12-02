@@ -99,16 +99,6 @@ struct AutoLabelView: View {
             } footer: {
                 Text("Send a file to an AI assistant you already use, then check its suggestions here. Slower, but more accurate for tricky scores, and works on any device.")
             }
-            Section {
-                NavigationLink {
-                    LabellingTestView()
-                } label: {
-                    Label("Labelling Test", systemImage: "checklist")
-                }
-                .disabled(!aiStatus.isAvailable)
-            } footer: {
-                Text("Labels a folder of PDFs without importing them and exports the results as a spreadsheet, to check accuracy and speed.")
-            }
         }
         .navigationTitle("Auto-Label")
         .sheet(isPresented: $showingPaywall) { PaywallView() }
