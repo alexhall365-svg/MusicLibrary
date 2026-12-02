@@ -15,6 +15,20 @@ final class LibraryModelTests: XCTestCase {
         return score
     }
 
+    func testScoreCopiedIntoAGroupIsListedOnce() {
+        let pergolesi = ScoreMetadata(title: "Stabat Mater", composer: "Pergolesi, Giovanni Battista")
+        let mine = makeScore(pergolesi)
+        let groupCopy = makeScore(pergolesi)
+        groupCopy.contentHash = mine.contentHash
+        groupCopy.cloudLibrary = "group-1"
+        let groupOnly = makeScore(ScoreMetadata(title: "Salve Regina", composer: "Pergolesi, Giovanni Battista"))
+        groupOnly.cloudLibrary = "group-1"
+
+        let unique = LibraryFilter.uniqueByFile([groupCopy, mine, groupOnly])
+        XCTAssertEqual(unique.map(\.id), [mine.id, groupOnly.id], "Your own copy is kept; group-only music stays")
+        XCTAssertEqual(LibraryFilter.facetValues(.composer, in: unique).first?.count, 2)
+    }
+
     func testMetadataIsNormalisedOnSave() {
         let score = makeScore(ScoreMetadata())
         score.metadata = ScoreMetadata(

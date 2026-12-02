@@ -74,6 +74,29 @@ enum LibraryFilter {
         return sorted(result, by: sort)
     }
 
+    /// One score per PDF. Adding your own score to a group makes a group copy of the
+    /// same file; outside the group's own view, only one of them is shown (your own
+    /// copy when there is one). Scores without a content hash are always kept.
+    static func uniqueByFile(_ scores: [Score]) -> [Score] {
+        var chosen: [String: Score] = [:]
+        var order: [String] = []
+        var result: [Score] = []
+        for score in scores {
+            let hash = score.contentHash
+            guard !hash.isEmpty else {
+                result.append(score)
+                continue
+            }
+            if let existing = chosen[hash] {
+                if !existing.isPersonal && score.isPersonal { chosen[hash] = score }
+            } else {
+                chosen[hash] = score
+                order.append(hash)
+            }
+        }
+        return order.compactMap { chosen[$0] } + result
+    }
+
     /// Every word in the search must appear in at least one field.
     /// Case and accents are ignored, so "faure" finds "Fauré".
     static func matches(_ score: Score, search: String) -> Bool {

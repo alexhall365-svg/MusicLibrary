@@ -7,7 +7,7 @@ struct BrowseView: View {
     @Query private var scores: [Score]
 
     var body: some View {
-        let values = LibraryFilter.facetValues(kind, in: scores)
+        let values = LibraryFilter.facetValues(kind, in: LibraryFilter.uniqueByFile(scores))
         List(values) { item in
             NavigationLink(value: Facet(kind: kind, value: item.value)) {
                 HStack {

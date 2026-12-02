@@ -59,6 +59,9 @@ struct ScoreCollectionView: View {
         case .facet(let value): facet = value
         case .library(let key): base = base.filter { $0.cloudLibrary == key }
         }
+        // A score you've added to a group is also there as a group copy: show it once,
+        // except in the group's own list.
+        if case .library = scope {} else { base = LibraryFilter.uniqueByFile(base) }
         return LibraryFilter.apply(base, search: searchText, facet: facet, sort: sort)
     }
 

@@ -32,14 +32,14 @@ struct SidebarView: View {
                 }
                 NavigationLink(value: SidebarItem.needsDetails) {
                     Label("Needs Details", systemImage: "questionmark.square.dashed")
-                        .badge(scores.filter { $0.needsAttention && sync.canEdit($0) }.count)
+                        .badge(LibraryFilter.uniqueByFile(scores.filter { $0.needsAttention && sync.canEdit($0) }).count)
                 }
             }
 
             Section("Browse By") {
                 NavigationLink(value: SidebarItem.collections) {
                     Label("Collections", systemImage: "books.vertical")
-                        .badge(scores.filter { $0.isCollection && $0.isPersonal }.count)
+                        .badge(LibraryFilter.uniqueByFile(scores.filter(\.isCollection)).count)
                 }
                 ForEach(FacetKind.allCases) { kind in
                     NavigationLink(value: SidebarItem.browse(kind)) {
