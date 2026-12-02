@@ -119,21 +119,22 @@ struct LabellingPipeline: Sendable {
         let byPage = Dictionary(grouping: strips, by: \.page)
         for page in 0..<pageCount {
             guard let top = byPage[page], !top.isEmpty else { continue }
-            let previous = items.last?.title
-            if let heading = CollectionDetector.heading(in: top, previousTitle: previous) {
-                if heading.isCertain || headingReader == nil {
-                    items.append(heading.item)
-                    continue
-                }
+            let earlier = items.map(\.title)
+            guard let heading = CollectionDetector.heading(in: top, previousTitle: earlier.last, earlierTitles: earlier) else { continue }
+            if heading.isCertain {
+                items.append(heading.item)
+                continue
             }
-            // Not sure from the rules: ask the model about pages with a likely title.
-            if let headingReader, top.contains(where: { $0.text.filter(\.isLetter).count >= 6 }) {
-                let text = top.map(\.text).joined(separator: "\n")
-                if var item = await headingReader.readHeading(text),
-                   !(previous.map { CollectionDetector.sameTitle($0, item.title) } ?? false) {
-                    item.page = page + 1
-                    items.append(item)
-                }
+            // A likely title with no composer or number: only kept if Apple Intelligence
+            // agrees a new piece starts here, with the same title.
+            guard let headingReader else { continue }
+            let text = top.map(\.text).joined(separator: "\n")
+            if var item = await headingReader.readHeading(text),
+               CollectionDetector.sameTitle(item.title, heading.item.title) || CollectionDetector.overlaps(item.title, heading.item.title),
+               !earlier.contains(where: { CollectionDetector.sameTitle($0, item.title) || CollectionDetector.overlaps($0, item.title) }) {
+                item.title = heading.item.title
+                item.page = page + 1
+                items.append(item)
             }
         }
         return CollectionDetector.finished(items)

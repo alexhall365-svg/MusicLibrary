@@ -6,6 +6,7 @@ enum SidebarItem: Hashable {
     case allScores
     case recent
     case needsDetails
+    case collections
     case browse(FacetKind)
     case setlist(UUID)
     /// A Choir Library's music (its library key, see `CloudLibrary`).
@@ -99,6 +100,8 @@ struct RootView: View {
             ScoreCollectionView(scope: .recent)
         case .needsDetails:
             ScoreCollectionView(scope: .needsDetails)
+        case .collections:
+            ScoreCollectionView(scope: .collections)
         case .browse(let kind):
             BrowseView(kind: kind)
         case .setlist(let id):

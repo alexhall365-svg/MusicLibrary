@@ -138,12 +138,13 @@ enum CollectionDetector {
     ]
 
     /// The heading at the top of a page, if a new piece seems to start there.
-    /// `previousTitle` is the piece in progress, whose running header should be ignored.
-    static func heading(in topLines: [TextLine], previousTitle: String?) -> Heading? {
-        let lines = topLines.map { $0 }.filter { line in
+    /// `previousTitle` is the piece in progress and `earlierTitles` every piece found
+    /// so far: their running headers ("GOOD KING WENCESLAS" on each page) are ignored.
+    static func heading(in topLines: [TextLine], previousTitle: String?, earlierTitles: [String] = []) -> Heading? {
+        let lines = topLines.filter { line in
             let text = line.text.trimmed
             let words = ReferenceCatalog.orderedWords(in: text)
-            if text.filter(\.isLetter).count < 3 { return false }
+            if text.filter(\.isLetter).count < 3 || !PageLayout.isReadable(text) { return false }
             if words.allSatisfy({ tempoWords.contains($0) || $0.allSatisfy(\.isNumber) }) { return false }
             return true
         }
@@ -157,7 +158,7 @@ enum CollectionDetector {
             let text = line.text.trimmed
             let range = NSRange(text.startIndex..., in: text)
             if let match = numberedRegex.firstMatch(in: text, range: range), let titleRange = Range(match.range(at: 2), in: text),
-               String(text[titleRange]).filter(\.isLetter).count >= 4 {
+               String(text[titleRange]).filter(\.isLetter).count >= 4, isPlausibleTitle(String(text[titleRange]), numbered: true) {
                 titleLine = TextLine(text: String(text[titleRange]), page: line.page, x: line.x, y: line.y, width: line.width, height: line.height)
                 numbered = true
                 break
@@ -167,31 +168,125 @@ enum CollectionDetector {
             titleLine = lines.filter { line in
                 let letters = line.text.filter(\.isLetter)
                 let isCaps = letters.count >= 6 && letters == letters.uppercased()
-                return (line.height >= median * 1.3 || isCaps) && !isCredit(line.text)
+                return (line.height >= median * 1.3 || isCaps) && !isCredit(line.text) && isPlausibleTitle(line.text, numbered: false)
             }.max { $0.height < $1.height }
         }
         guard let title = titleLine else { return nil }
 
-        let creditLines = lines.filter { $0 != title && (isCredit($0.text) || ($0.x >= 0.5 && looksLikeName($0.text))) }
         let titleText = LabelConsistency.tidyTitle(title.text.trimmingCharacters(in: CharacterSet(charactersIn: " .")))
         guard titleText.filter(\.isLetter).count >= 3 else { return nil }
-        if let previousTitle, sameTitle(titleText, previousTitle) { return nil }
+        for earlier in ([previousTitle].compactMap { $0 } + earlierTitles) where sameTitle(titleText, earlier) || overlaps(titleText, earlier) {
+            return nil
+        }
+
+        // Lines just below "Words by" or "Text:" name the poet, not the composer.
+        let wordsCredits = lines.filter { line in
+            let folded = ComposerNames.fold(line.text)
+            return ["words", "text", "poem", "translated", "paraphrase", "lyrics"].contains { folded.hasPrefix($0) }
+        }
+        let poetLines = lines.filter { line in
+            wordsCredits.contains { credit in
+                credit == line || (abs(line.x - credit.x) < 0.15 && line.y > credit.y && line.y - credit.y < 0.04)
+            }
+        }
+        let creditLines = lines.filter { line in
+            line != title && !poetLines.contains(line)
+                && (isCredit(line.text) || (line.x >= 0.5 && looksLikeName(line.text)))
+        }
 
         var item = ContentsItem(title: titleText, page: title.page + 1)
         for line in creditLines {
             let credit = parseCredit(line.text)
-            if item.composer.isEmpty { item.composer = credit.composer }
-            if item.arranger.isEmpty { item.arranger = credit.arranger }
+            if item.composer.isEmpty { item.composer = cleanName(credit.composer) }
+            if item.arranger.isEmpty { item.arranger = cleanName(credit.arranger) }
         }
-        let certain = numbered || !creditLines.isEmpty
+        let certain = numbered || !item.composer.isEmpty || !item.arranger.isEmpty
         return Heading(item: item, isCertain: certain)
+    }
+
+    /// Rules out lyrics, voice labels and markings that are big or in capitals but
+    /// aren't titles: "Bring me f", "(sopranos)", "Wen-ces-las".
+    static func isPlausibleTitle(_ text: String, numbered: Bool) -> Bool {
+        let trimmed = text.trimmed
+        guard let first = trimmed.first else { return false }
+        if "([{-–".contains(first) || trimmed.hasSuffix("-") { return false }
+        let words = ReferenceCatalog.orderedWords(in: trimmed)
+        guard (1...14).contains(words.count) else { return false }
+        let markings: Set<String> = ["f", "p", "mf", "mp", "ff", "pp", "fff", "ppp", "sf", "sfz", "cresc", "dim", "rit", "rall", "tutti", "solo", "unis"]
+        if words.contains(where: markings.contains) { return false }
+        if words.allSatisfy({ StaffLabels.isLabelWord($0) || tempoWords.contains($0) }) { return false }
+        // Lyrics start in lower case and are broken into syllables.
+        if !numbered && first.isLetter && first.isLowercase { return false }
+        if trimmed.contains(" - ") || trimmed.range(of: #"\p{L}-\s"#, options: .regularExpression) != nil { return false }
+        return true
+    }
+
+    /// "Good King Wenceslas" and "Wenceslas, Good King" or "Good King": the same heading.
+    static func overlaps(_ a: String, _ b: String) -> Bool {
+        let x = ReferenceCatalog.words(in: a), y = ReferenceCatalog.words(in: b)
+        guard x.count >= 2, y.count >= 2 else { return false }
+        return x.isSubset(of: y) || y.isSubset(of: x)
+    }
+
+    // MARK: - Names
+
+    /// Words that never appear in a composer's name: they come from titles, lyrics or labels.
+    private static let nonNameWords: Set<String> = [
+        "the", "and", "of", "my", "me", "our", "your", "his", "her", "thy", "thee", "good", "king", "lord", "god",
+        "christ", "jesus", "christmas", "carol", "carols", "song", "songs", "hymn", "hymns", "tune", "second", "first",
+        "third", "verse", "verses", "refrain", "chorus", "choir", "unison", "organ", "piano", "soprano", "sopranos",
+        "alto", "altos", "tenor", "tenors", "bass", "basses", "by", "words", "music", "text", "arr", "arranged", "harm",
+        "harmonised", "harmonized", "descant", "version", "part", "parts", "page", "no", "op", "bring", "come", "all",
+        "ye", "faithful", "o", "oh", "sing", "holy", "night", "day", "in", "on", "to", "for", "with", "from", "is",
+        "edition", "score", "copyright", "publisher", "press", "printed", "anthem", "motet", "mass", "psalm",
+    ]
+
+    /// A composer or arranger name worth keeping, in the library's form ("Surname,
+    /// Forenames"), or "" for anything that isn't a name. Known composers get their
+    /// usual spelling ("Davies, H. Walford" becomes "Davies, Walford").
+    static func cleanName(_ raw: String) -> String {
+        var text = raw.replacingOccurrences(of: #"\(?\b1[0-9]{3}\s*[-–]\s*(?:1[0-9]{3}|20[0-9]{2}|[0-9]{2})?\)?"#, with: "", options: .regularExpression)
+        text = text.trimmingCharacters(in: CharacterSet(charactersIn: " ,;:"))
+        // A full stop ends a sentence, but not an initial ("H. J.").
+        if text.hasSuffix("."), text.dropLast().split(separator: " ").last.map({ $0.count > 1 && !$0.hasSuffix(".") }) == true {
+            text = String(text.dropLast())
+        }
+        guard !text.isEmpty else { return "" }
+        let folded = ComposerNames.fold(text)
+        if ["traditional", "trad", "anonymous", "anon", "plainsong"].contains(folded) { return ComposerNames.normalized(text) }
+        if text.contains(where: { "!?()[]0123456789\"/&".contains($0) }) { return "" }
+        let words = ReferenceCatalog.orderedWords(in: text)
+        guard (1...5).contains(words.count), !words.contains(where: nonNameWords.contains) else { return "" }
+        let normalized = ComposerNames.normalized(text)
+        if let canonical = canonicalName(normalized) { return canonical }
+        if ComposerNames.isKnown(normalized) { return normalized }
+        // Someone not in the reference list: needs a forename and a surname, capitalised.
+        let displayWords = normalized.replacingOccurrences(of: ",", with: " ").split(separator: " ")
+        guard displayWords.count >= 2, looksLikeName(displayWords.joined(separator: " ")) else { return "" }
+        return normalized
+    }
+
+    /// The reference catalogue's form of a composer's name, when the surname and
+    /// forenames clearly point to one person.
+    static func canonicalName(_ name: String) -> String? {
+        let parts = name.split(separator: ",", maxSplits: 1).map { String($0).trimmed }
+        guard let surname = parts.first, !surname.isEmpty else { return nil }
+        let candidates = ReferenceCatalog.shared.composers(withSurname: surname)
+        guard !candidates.isEmpty else { return nil }
+        let given = parts.count > 1 ? Set(ReferenceCatalog.orderedWords(in: parts[1]).filter { $0.count > 1 }) : []
+        if given.isEmpty { return candidates.count == 1 ? candidates[0].name : nil }
+        let matching = candidates.filter { candidate in
+            let theirs = Set(ReferenceCatalog.orderedWords(in: candidate.forenames).filter { $0.count > 1 })
+            return !theirs.isEmpty && (theirs.isSubset(of: given) || given.isSubset(of: theirs))
+        }
+        return matching.count == 1 ? matching[0].name : nil
     }
 
     /// Lines that name a composer or arranger.
     static func isCredit(_ text: String) -> Bool {
         let folded = ComposerNames.fold(text)
         let creditWords = ["arr.", "arr ", "arranged", "harm", "music by", "words by", "traditional", "trad.", "anon", "century",
-                           "composed", "edited", "ed. ", "descant", "melody", "tune", "setting"]
+                           "composed", "edited", "ed. "]
         if creditWords.contains(where: { folded.contains($0) }) { return true }
         if yearsRegex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil { return true }
         let surnames = ReferenceCatalog.shared.composers(mentionedIn: text)
@@ -254,6 +349,12 @@ enum CollectionDetector {
 
     /// The finished contents: at least two different pieces, or nothing.
     static func finished(_ items: [ContentsItem]) -> [ContentsItem] {
+        let items = items.map { item -> ContentsItem in
+            var item = item
+            item.composer = cleanName(item.composer)
+            item.arranger = cleanName(item.arranger)
+            return item
+        }
         var result: [ContentsItem] = []
         for item in items where !result.contains(where: { sameTitle($0.title, item.title) && abs($0.page - item.page) <= 1 }) {
             result.append(item)

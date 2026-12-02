@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 
 enum LibraryScope: Hashable {
     case all, recent, needsDetails
+    /// Books and booklets of several pieces.
+    case collections
     case facet(Facet)
     /// A Choir Library's music.
     case library(String)
@@ -13,6 +15,7 @@ enum LibraryScope: Hashable {
         case .all: return "All Scores"
         case .recent: return "Recently Opened"
         case .needsDetails: return "Needs Details"
+        case .collections: return "Collections"
         case .facet(let facet): return facet.value
         case .library: return "Group Music"
         }
@@ -51,6 +54,7 @@ struct ScoreCollectionView: View {
         switch scope {
         case .all: base = base.filter(\.isPersonal)
         case .recent: base = base.filter { $0.lastOpened != nil }
+        case .collections: base = base.filter(\.isCollection)
         case .needsDetails: base = base.filter { $0.needsAttention && sync.canEdit($0) }
         case .facet(let value): facet = value
         case .library(let key): base = base.filter { $0.cloudLibrary == key }
@@ -274,6 +278,7 @@ struct ScoreCollectionView: View {
         switch scope {
         case .needsDetails: return "Every score has its details"
         case .recent: return "Nothing opened yet"
+        case .collections: return "No collections yet. A carol book or service booklet becomes one when its pieces are found, or when you list them in Score Details."
         default: return "No scores here"
         }
     }

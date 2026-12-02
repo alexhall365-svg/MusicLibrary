@@ -73,6 +73,51 @@ final class CollectionTests: XCTestCase {
         XCTAssertEqual(CollectionDetector.parseCredit("15th century").composer, "Traditional")
     }
 
+    // From testing on a real carol book.
+
+    func testJunkIsNotAComposer() {
+        for junk in ["By", "Sore", "Wen-, 1. Good King", "Wences!, 36 Good King", "Wenceslas, Good King",
+                     "Tune), (Second", "(Second Tune)", "Words by", "Bring me"] {
+            XCTAssertEqual(CollectionDetector.cleanName(junk), "", junk)
+        }
+        XCTAssertEqual(CollectionDetector.cleanName("Andrew Sims"), "Sims, Andrew")
+        XCTAssertEqual(CollectionDetector.cleanName("Traditional"), "Traditional")
+        XCTAssertEqual(CollectionDetector.cleanName("DAVID WILLCOCKS (1919–2015)"), "Willcocks, David")
+    }
+
+    func testLyricsAndLabelsAreNotTitles() {
+        XCTAssertFalse(CollectionDetector.isPlausibleTitle("Bring me f", numbered: false))
+        XCTAssertFalse(CollectionDetector.isPlausibleTitle("(sopranos)", numbered: false))
+        XCTAssertFalse(CollectionDetector.isPlausibleTitle("Wen - ces - las", numbered: false))
+        XCTAssertFalse(CollectionDetector.isPlausibleTitle("when the snow lay round about", numbered: false))
+        XCTAssertTrue(CollectionDetector.isPlausibleTitle("Good King Wenceslas", numbered: false))
+    }
+
+    func testRunningHeaderInAnotherOrderIsNotANewPiece() {
+        let top = [line("WENCESLAS, GOOD KING", page: 5, y: 0.03, height: 0.02)]
+        XCTAssertNil(CollectionDetector.heading(in: top, previousTitle: nil, earlierTitles: ["Good King Wenceslas"]))
+    }
+
+    func testPoetIsNotTheComposer() {
+        let top = [
+            line("Words by", x: 0.05, y: 0.06),
+            line("C. F. ALEXANDER", x: 0.05, y: 0.08),
+            line("ONCE IN ROYAL DAVID'S CITY", y: 0.04, height: 0.03),
+            line("H. J. GAUNTLETT", x: 0.7, y: 0.06),
+        ]
+        let heading = CollectionDetector.heading(in: top, previousTitle: nil)
+        XCTAssertEqual(heading?.item.composer, "Gauntlett, H. J.")
+    }
+
+    func testUncertainHeadingIsNotTakenWithoutConfirmation() {
+        // A big line with no number and no composer: only Apple Intelligence can confirm it.
+        let top = [
+            line("Bring Me Flesh And Bring Me Wine", y: 0.04, height: 0.03),
+            line("Moderately", y: 0.08), line("small text here", y: 0.1), line("more text", y: 0.12),
+        ]
+        XCTAssertEqual(CollectionDetector.heading(in: top, previousTitle: nil)?.isCertain, false)
+    }
+
     // MARK: - Contents pages and bookmarks
 
     func testContentsPageEntries() {

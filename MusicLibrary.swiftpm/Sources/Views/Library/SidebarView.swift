@@ -37,6 +37,10 @@ struct SidebarView: View {
             }
 
             Section("Browse By") {
+                NavigationLink(value: SidebarItem.collections) {
+                    Label("Collections", systemImage: "books.vertical")
+                        .badge(scores.filter { $0.isCollection && $0.isPersonal }.count)
+                }
                 ForEach(FacetKind.allCases) { kind in
                     NavigationLink(value: SidebarItem.browse(kind)) {
                         Label(kind.pluralLabel, systemImage: kind.systemImage)

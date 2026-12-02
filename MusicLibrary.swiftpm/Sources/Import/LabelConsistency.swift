@@ -54,6 +54,10 @@ enum LabelConsistency {
             metadata.catalogueNumber = ""
         }
 
+        // The usual spelling of a known composer ("Davies, H. Walford" → "Davies, Walford").
+        if let canonical = CollectionDetector.canonicalName(ComposerNames.normalized(metadata.composer)) {
+            metadata.composer = canonical
+        }
         // Composer: a name that appears nowhere on the page is probably a guess.
         let composer = ComposerNames.normalized(metadata.composer)
         if !composer.isEmpty && !["Traditional", "Anonymous", "Various", "Plainsong"].contains(composer) {
