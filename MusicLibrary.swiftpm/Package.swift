@@ -21,7 +21,7 @@ let package = Package(
             targets: ["AppModule"],
             bundleIdentifier: "com.example.musiclibrary",
             teamIdentifier: "",
-            displayVersion: "1.0.2",
+            displayVersion: "1.1.0",
             bundleVersion: "1",
             appIcon: .asset("AppIcon"),
             accentColor: .asset("AccentColor"),
