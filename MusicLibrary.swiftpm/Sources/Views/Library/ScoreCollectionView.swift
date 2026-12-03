@@ -384,7 +384,7 @@ struct ScoreCollectionView: View {
         if score.isPersonal {
             ForEach(sync.editableChoirs) { choir in
                 Button("Add to \(choir.name)", systemImage: "person.3") {
-                    LibraryActions.copyToChoir([score], library: choir.id, context: modelContext)
+                    LibraryActions.moveToChoir([score], library: choir.id, context: modelContext)
                 }
             }
         } else if canEdit {
@@ -397,7 +397,7 @@ struct ScoreCollectionView: View {
     }
 
     /// Choir lists these scores can go in: lists in their own choir, or (for
-    /// your own scores) lists in a group you can edit, which copies them into it.
+    /// your own scores) lists in a group you can edit, which moves them into it.
     private func choirLists(for scores: [Score]) -> [Setlist] {
         setlists.filter { list in
             guard let library = list.cloudLibrary, sync.canEdit(library) else { return false }

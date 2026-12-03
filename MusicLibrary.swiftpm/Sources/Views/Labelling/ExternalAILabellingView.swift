@@ -18,8 +18,8 @@ struct ExternalAILabellingView: View {
     @State private var copied = false
     @State private var showingPaywall = false
 
-    /// Scores this person can change (not music in a group they only view), each
-    /// PDF once (a score added to a group is also there as a group copy).
+    /// Scores this person can change: their own and music in groups they host
+    /// (not groups they've only joined), each PDF once.
     private var scores: [Score] { LibraryFilter.uniqueByFile(allScores.filter { CloudSync.shared.canEdit($0) }) }
 
     /// Anthologies get a file each (with page images); the rest share files.

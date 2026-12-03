@@ -8,7 +8,8 @@ enum LibraryMaintenance {
     /// 1: standard composer names, voicing, genres; IMSLP numbers removed.
     /// 2: names inside collections that aren't composers (lyrics, labels) removed,
     ///    and variants of one composer's name stored in their fullest form.
-    private static let currentVersion = 2
+    /// 3: scores that were copied into a group are merged back into one score.
+    private static let currentVersion = 3
 
     static func runIfNeeded(context: ModelContext) {
         let defaults = UserDefaults.standard
@@ -24,9 +25,68 @@ enum LibraryMaintenance {
             try? context.save()
         }
         defaults.set(currentVersion, forKey: versionKey)
+        if version < 3 {
+            mergeGroupCopies(scores, context: context)
+        }
         if version < 2 {
-            mergeComposerVariants(scores, context: context)
-            cleanCollectionNames(scores.filter(\.isCollection), context: context)
+            let remaining = (try? context.fetch(FetchDescriptor<Score>())) ?? []
+            mergeComposerVariants(remaining, context: context)
+            cleanCollectionNames(remaining.filter(\.isCollection), context: context)
+        }
+    }
+
+    /// For a while, adding your own score to a group made a copy, so the same PDF
+    /// was both in your library and in the group. Each pair becomes one score in
+    /// the group: details the group's copy lacks are filled in from yours, your
+    /// setlists point at it, and markings it lacks are brought over. Only groups
+    /// you host are touched.
+    private static func mergeGroupCopies(_ scores: [Score], context: ModelContext) {
+        let fileManager = FileManager.default
+        let paths = LibraryPaths.shared
+        var removed = false
+        for mine in scores where mine.isPersonal && !mine.contentHash.isEmpty {
+            guard let group = scores.first(where: {
+                $0.id != mine.id && $0.contentHash == mine.contentHash && !$0.isPersonal && CloudSync.shared.canEdit($0)
+            }) else { continue }
+
+            var merged = group.metadata
+            let own = mine.metadata
+            if merged.title.isEmpty { merged.title = own.title }
+            if merged.composer.isEmpty { merged.composer = own.composer }
+            if merged.catalogueNumber.isEmpty { merged.catalogueNumber = own.catalogueNumber }
+            if merged.scoring.isEmpty { merged.scoring = own.scoring }
+            if merged.key.isEmpty { merged.key = own.key }
+            if merged.genre.isEmpty { merged.genre = own.genre }
+            if merged.notes.isEmpty { merged.notes = own.notes }
+            if merged.contents.isEmpty { merged.contents = own.contents }
+            merged.tags = ScoreMetadata.normalizedTags(merged.tags + own.tags)
+            merged.extra.merge(own.extra) { groupValue, _ in groupValue }
+            group.metadata = merged
+
+            for entry in mine.setlistEntries ?? [] { entry.score = group }
+            mine.setlistEntries = []
+
+            // Markings on pages the group's copy has none for.
+            let source = paths.annotationsDirectory(for: mine.id)
+            let destination = paths.annotationsDirectory(for: group.id)
+            let files = (try? fileManager.contentsOfDirectory(at: source, includingPropertiesForKeys: nil)) ?? []
+            for file in files where file.pathExtension == "drawing" {
+                let target = destination.appendingPathComponent(file.lastPathComponent)
+                if !fileManager.fileExists(atPath: target.path) {
+                    try? fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
+                    try? fileManager.copyItem(at: file, to: target)
+                }
+            }
+            if group.lastOpened == nil || (mine.lastOpened ?? .distantPast) > (group.lastOpened ?? .distantPast) {
+                group.lastOpened = mine.lastOpened
+                group.lastPageIndex = mine.lastPageIndex
+            }
+            LibraryActions.delete(mine, context: context)
+            removed = true
+        }
+        if removed {
+            NotificationCenter.default.post(name: AnnotationStore.didChange, object: nil)
+            try? context.save()
         }
     }
 
