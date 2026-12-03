@@ -21,7 +21,7 @@ let package = Package(
             targets: ["AppModule"],
             bundleIdentifier: "com.example.musiclibrary",
             teamIdentifier: "",
-            displayVersion: "1.0.2",
+            displayVersion: "1.1.0",
             bundleVersion: "1",
             appIcon: .asset("AppIcon"),
             accentColor: .asset("AccentColor"),
@@ -41,7 +41,11 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "AppModule",
-            path: "Sources"
+            path: "Sources",
+            resources: [
+                // Composers and works from Wikidata (CC0), built by scripts/build_reference_catalog.py.
+                .copy("Resources/ReferenceCatalog.tsv")
+            ]
         )
     ]
 )

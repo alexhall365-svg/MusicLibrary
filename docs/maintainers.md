@@ -17,10 +17,17 @@ How Quire is built, signed, released and configured. Builds run on GitHub Action
 | Workflow | Trigger | What it does |
 |---|---|---|
 | **CI** | Push, pull request | Builds the Swift Playgrounds package and the Xcode project, runs the unit tests |
-| **TestFlight** | Manual; monthly | Archives, signs (with iCloud and push entitlements, verified before upload) and uploads to App Store Connect |
+| **TestFlight** | Manual; monthly (skipped if a build is under 60 days old) | Checks the build includes everything already on TestFlight, then archives, signs (with iCloud and push entitlements, verified before upload) and uploads to App Store Connect |
 | **CloudKit Schema** | Manual | Validates and imports `CloudKit/schema.ckdb` into the Development environment |
 | **Screenshots** | Manual | Captures App Store screenshots on iPhone and iPad simulators, optionally with public-domain scores |
 | **TestFlight Crashes** | Manual | Prints the technical part of recent TestFlight crash reports (no tester details) |
+
+### TestFlight safety check
+TestFlight installs the build with the highest number, so a build made from older code would quietly take features away from testers. Before every TestFlight build, a quick check compares it with the last successful upload:
+- If the last upload contains changes this build lacks, the run **stops** and lists the missing commits. Merge that work in first, or tick **Allow a build that lacks changes already on TestFlight** if that really is intended.
+- The **monthly** run (which only stops builds expiring after 90 days) is **skipped** when the last upload is under 60 days old.
+
+Build from the main branch once work is merged; build from a pull request's branch only to test it before merging.
 
 ### TestFlight options
 - **Give every tester Pro:** off by default. When off, only `PRO_OWNERS` have Pro, and purchases are blocked in TestFlight builds.
@@ -33,6 +40,9 @@ Build numbers are the workflow run number plus 100.
 - Record types are defined in `CloudKit/schema.ckdb`. After changing it, run **CloudKit Schema**, then **Deploy Schema Changes** to Production in the CloudKit Console before releasing a build that uses them. Production schema changes are additive only.
 - Design: the on-device SwiftData store is the source of truth. `CKSyncEngine` mirrors it to a private `Library` zone, and each shared group is a separate zone shared with a zone-wide `CKShare` (anyone with the link, read-only). The owner's annotations on group music are stored in the group zone; members' annotations stay in their private zone.
 
+## Reference catalogue
+`MusicLibrary.swiftpm/Sources/Resources/ReferenceCatalog.tsv` lists composers and well-known works, used to help and check Apple Intelligence labelling. It comes from Wikidata (CC0) and is rebuilt with `python3 scripts/build_reference_catalog.py` (about 15 minutes; keep it under 5 MB with `--max-bytes`). Commit the regenerated file.
+
 ## Release process
 1. Merge changes to the default branch (CI must pass).
 2. Run **TestFlight** and test the build internally and with external testers.
@@ -43,7 +53,17 @@ Build numbers are the workflow run number plus 100.
 App Store metadata (description, keywords, review notes, privacy answers) is kept in [app-store-listing.md](app-store-listing.md).
 
 ## In-app purchase
-Non-consumable `pro_unlock`, Family Sharing on. Pro includes Apple Intelligence labelling, hosting shared groups and Find Duplicates. Offer codes can grant Pro without payment once the purchase is live.
+Non-consumable `pro_unlock`, Family Sharing on. Pro includes Apple Intelligence labelling, labelling with an AI assistant (export, then import the reply), hosting shared groups and Find Duplicates.
+
+### Giving Pro away (offer codes)
+Offer codes give `pro_unlock` free to people you choose. They work once the purchase is approved and the app is live on the App Store (not in TestFlight).
+1. App Store Connect → **Apps** → Quire → **In-App Purchases** → **Pro Unlock** → **Offer Codes** → **Create Offer Code**. Name it, set the price to **free**, and choose who can redeem (new, existing or all customers).
+2. Choose the codes:
+   - **One-time-use codes:** a batch of unique codes (up to 25,000 per quarter), downloaded as a file. Give each person one code.
+   - **Custom code:** one memorable code (e.g. `STPETERSCHOIR`) with a redemption limit, for a group.
+3. People redeem in the app (Pro screen → **Redeem Code**), through a link (`https://apps.apple.com/redeem?ctx=offercodes&id=APP_ID&code=CODE`), or in the App Store app (account → Redeem Gift Card or Code).
+
+Codes can have an expiry date and can be deactivated in App Store Connect. Owners listed in the `PRO_OWNERS` secret always have Pro without a code; TestFlight builds can give every tester Pro with the **Give every tester Pro** option.
 
 ## Troubleshooting
 | Symptom | Cause |

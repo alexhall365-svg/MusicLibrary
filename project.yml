@@ -13,6 +13,10 @@ targets:
     platform: iOS
     sources:
       - path: MusicLibrary.swiftpm/Sources
+        excludes:
+          - Resources/ReferenceCatalog.tsv
+      - path: MusicLibrary.swiftpm/Sources/Resources/ReferenceCatalog.tsv
+        buildPhase: resources
       - path: Config/PrivacyInfo.xcprivacy
         buildPhase: resources
     configFiles:

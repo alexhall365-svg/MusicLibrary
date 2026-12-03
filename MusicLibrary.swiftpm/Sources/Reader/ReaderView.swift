@@ -8,7 +8,9 @@ struct ReaderView: View {
     @State private var annotation = AnnotationController()
 
     init(request: ReaderRequest) {
-        _session = State(initialValue: ReaderSession(scores: request.scores, startIndex: request.startIndex))
+        _session = State(initialValue: ReaderSession(
+            scores: request.scores, startIndex: request.startIndex,
+            pageRanges: request.pageRanges, startPage: request.startPage))
     }
 
     var body: some View {
@@ -28,11 +30,13 @@ struct ReaderView: View {
 
             if session.chromeVisible && !session.isAnnotating {
                 ReaderChrome(session: session, onClose: close)
+                    .ignoresSafeArea(.keyboard)
                     .transition(.opacity)
             }
 
             if session.isAnnotating {
                 annotationOverlay
+                    .ignoresSafeArea(.keyboard)
             }
         }
         .background(
@@ -44,10 +48,18 @@ struct ReaderView: View {
                     }
             }
         )
+        // The reader never needs room for a keyboard. Without this, a keyboard left
+        // open by the library's search (or Go to Page) pushes the page slider up
+        // into the middle of the music.
+        .ignoresSafeArea(.keyboard)
         .statusBarHidden(!session.chromeVisible || session.isAnnotating)
         .persistentSystemOverlays(.hidden)
         .preferredColorScheme(.dark)
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            // Close any keyboard still open behind the reader (e.g. from search).
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
             session.saveProgress()
@@ -176,10 +188,16 @@ private struct ReaderChrome: View {
             .accessibilityLabel("Close")
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(session.currentScore.displayTitle)
+                Text(session.currentPiece?.title ?? session.currentScore.displayTitle)
                     .font(.headline)
                     .lineLimit(1)
-                if !session.currentScore.subtitle.isEmpty && !isCompact {
+                if let piece = session.currentPiece ?? session.pieceOnPage, !isCompact {
+                    Text([piece.credit, session.currentPiece == nil ? piece.title : session.currentScore.displayTitle]
+                            .filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                } else if !session.currentScore.subtitle.isEmpty && !isCompact {
                     Text(session.currentScore.subtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -191,6 +209,10 @@ private struct ReaderChrome: View {
 
             if session.isSetlist {
                 setlistControls
+            }
+
+            if session.currentScore.isCollection {
+                contentsMenu
             }
 
             if !isCompact {
@@ -243,6 +265,24 @@ private struct ReaderChrome: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .background(.regularMaterial)
+    }
+
+    /// Jump to a piece inside a collection.
+    private var contentsMenu: some View {
+        Menu {
+            ForEach(session.currentScore.contents.filter { $0.page > 0 }) { piece in
+                Button {
+                    session.goToPage(piece.pageIndex)
+                } label: {
+                    Text(piece.title)
+                    Text([piece.credit, "p. \(piece.page)"].filter { !$0.isEmpty }.joined(separator: " · "))
+                }
+            }
+        } label: {
+            Image(systemName: "list.bullet")
+                .frame(width: 36, height: 36)
+        }
+        .accessibilityLabel("Contents")
     }
 
     private var setlistControls: some View {

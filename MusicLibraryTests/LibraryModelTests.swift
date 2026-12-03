@@ -15,6 +15,20 @@ final class LibraryModelTests: XCTestCase {
         return score
     }
 
+    func testScoreCopiedIntoAGroupIsListedOnce() {
+        let pergolesi = ScoreMetadata(title: "Stabat Mater", composer: "Pergolesi, Giovanni Battista")
+        let mine = makeScore(pergolesi)
+        let groupCopy = makeScore(pergolesi)
+        groupCopy.contentHash = mine.contentHash
+        groupCopy.cloudLibrary = "group-1"
+        let groupOnly = makeScore(ScoreMetadata(title: "Salve Regina", composer: "Pergolesi, Giovanni Battista"))
+        groupOnly.cloudLibrary = "group-1"
+
+        let unique = LibraryFilter.uniqueByFile([groupCopy, mine, groupOnly])
+        XCTAssertEqual(unique.map(\.id), [mine.id, groupOnly.id], "Your own copy is kept; group-only music stays")
+        XCTAssertEqual(LibraryFilter.facetValues(.composer, in: unique).first?.count, 2)
+    }
+
     func testMetadataIsNormalisedOnSave() {
         let score = makeScore(ScoreMetadata())
         score.metadata = ScoreMetadata(
@@ -36,6 +50,22 @@ final class LibraryModelTests: XCTestCase {
         let all = (try? context.fetch(FetchDescriptor<Score>())) ?? []
         let results = LibraryFilter.apply(all, search: "faure op. 11", facet: nil, sort: .title)
         XCTAssertEqual(results.map(\.title), ["Cantique de Jean Racine"])
+    }
+
+    func testSearchIgnoresApostrophesAndHyphens() {
+        _ = makeScore(ScoreMetadata(title: "While Shepherd's Watched", composer: "O'Regan, Tarik"))
+        _ = makeScore(ScoreMetadata(title: "Ding-dong merrily on high", composer: "Wood, Charles"))
+        _ = makeScore(ScoreMetadata(title: "Requiem", composer: "Fauré, Gabriel"))
+        let all = (try? context.fetch(FetchDescriptor<Score>())) ?? []
+        for search in ["shepherd’s", "shepherds", "Shepherd's watched", "o’regan", "oregan"] {
+            XCTAssertEqual(LibraryFilter.apply(all, search: search, facet: nil, sort: .title).map(\.title),
+                           ["While Shepherd's Watched"], search)
+        }
+        for search in ["ding dong", "ding-dong", "Ding–dong"] {
+            XCTAssertEqual(LibraryFilter.apply(all, search: search, facet: nil, sort: .title).map(\.title),
+                           ["Ding-dong merrily on high"], search)
+        }
+        XCTAssertEqual(ComposerNames.normalized("O’Regan, Tarik"), ComposerNames.normalized("O'Regan, Tarik"))
     }
 
     func testFacetFilterAndCounts() throws {

@@ -25,6 +25,7 @@ DEFINE SCHEMA
         catalogueNumber STRING,
         composer        STRING,
         contentHash     STRING,
+        contents        STRING,
         dateAdded       TIMESTAMP,
         extraFields     STRING,
         extractedText   STRING,

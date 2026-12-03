@@ -14,6 +14,8 @@ Quire is designed to keep your music and information private.
 
 **Apple Intelligence:** If you use automatic labelling, the text from your scores is processed by Apple's on-device model on your device. It is not sent to the developer.
 
+**AI assistants:** If you choose to label scores with an AI assistant, you share a file containing your scores' file names, details and the text read from their first pages (not the PDFs themselves) with the assistant you pick. That service's own privacy terms then apply. Nothing is sent unless you share the file yourself.
+
 **Sharing:** Files leave your device only when you choose to share or export them (for example, to the Files app, AirDrop or another app). What happens to them then is governed by the service you share them with.
 
 **Purchases:** Purchases are handled by Apple. The developer receives no payment details.

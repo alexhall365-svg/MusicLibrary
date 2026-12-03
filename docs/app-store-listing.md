@@ -19,7 +19,8 @@ The metadata submitted to App Store Connect. Character limits are Apple's.
 >
 > YOUR LIBRARY
 > • Import PDFs from Files, other apps, or a whole folder at once
-> • Titles, composers, catalogue numbers, voicing, keys and genres, filled in automatically with Apple Intelligence, privately on your device
+> • Titles, composers, categories, voicing, keys and genres, filled in automatically with Apple Intelligence, privately on your device (on devices that support Apple Intelligence: iPhone 15 Pro or later, iPad with M1 or later, iPad mini with A17 Pro)
+> • Carol books and service booklets stay one PDF, with every piece inside findable and playable on its own
 > • Search and browse by composer, genre, voicing or tag
 > • Finds duplicates, even when the files differ
 >
@@ -39,7 +40,7 @@ The metadata submitted to App Store Connect. Character limits are Apple's.
 > • Stored in your own iCloud; works fully offline
 >
 > PRO, ONCE, FOR LIFE
-> The library, reader, markings, setlists, sync and joining a group are free. A one-time Pro unlock adds Apple Intelligence labelling, hosting a shared group, and Find Duplicates. No subscription, no ads, no tracking.
+> The library, reader, markings, setlists, sync and joining a group are free. A one-time Pro unlock adds Apple Intelligence labelling (needs a device that supports Apple Intelligence), hosting a shared group, and Find Duplicates. No subscription, no ads, no tracking.
 
 **Keywords** (100, comma-separated, no spaces needed):
 `sheet music,score,pdf,choir,band,orchestra,setlist,annotate,music reader,organ,church,rehearsal`

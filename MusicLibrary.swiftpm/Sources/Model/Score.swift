@@ -21,6 +21,8 @@ final class Score {
     var notes: String = ""
     /// User-defined fields, for expanding the metadata without a schema change.
     var extraFields: [String: String] = [:]
+    /// The pieces inside a collection PDF, as JSON (see `ScoreContents`). Nil for a single piece.
+    var contentsJSON: String?
 
     // File information.
     var storedFileName: String = ""
@@ -72,6 +74,7 @@ final class Score {
         self.tags = clean.tags
         self.notes = clean.notes
         self.extraFields = clean.extra
+        self.contentsJSON = ScoreContents.encode(clean.contents)
         self.dateAdded = Date()
     }
 }
@@ -89,7 +92,8 @@ extension Score {
                 genre: genre,
                 tags: tags,
                 notes: notes,
-                extra: extraFields
+                extra: extraFields,
+                contents: contents
             )
         }
         set {
@@ -103,8 +107,17 @@ extension Score {
             tags = clean.tags
             notes = clean.notes
             extraFields = clean.extra
+            let json = ScoreContents.encode(clean.contents)
+            if contentsJSON != json { contentsJSON = json }
         }
     }
+
+    /// The pieces inside a collection PDF; empty for a single piece.
+    var contents: [ContentsItem] {
+        ScoreContents.decode(contentsJSON)
+    }
+
+    var isCollection: Bool { contentsJSON != nil }
 
     var displayTitle: String {
         if !title.isEmpty { return title }

@@ -90,7 +90,9 @@ struct ImportCoordinator {
 
     @MainActor
     func presentReview(of file: MetadataExchangeFile, title: String, emptyMessage: String?) {
-        let scores = (try? context.fetch(FetchDescriptor<Score>())) ?? []
+        // Only scores you can change: your own and music in groups you host. Music in a
+        // group you've joined is the director's, so suggestions never match it.
+        let scores = ((try? context.fetch(FetchDescriptor<Score>())) ?? []).filter { CloudSync.shared.canEdit($0) }
         let subjects = scores.map {
             ReviewSubject(
                 candidate: MatchCandidate(id: $0.id, sha256: $0.contentHash, fileName: $0.originalFileName),

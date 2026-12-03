@@ -152,9 +152,18 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
             imageView.image = cached
             return
         }
+        // Show a smaller copy straight away (e.g. after zooming) while the sharp one loads.
+        if imageView.image == nil, let preview = renderer.previewImage(page: page, below: pixelWidth) {
+            imageView.image = preview
+        }
         renderer.image(page: page, pixelWidth: pixelWidth) { [weak self] image in
             guard let self, self.pageIndex == page, self.renderer === renderer else { return }
-            self.imageView.image = image
+            if let image {
+                self.imageView.image = image
+            } else {
+                // Skipped while flicking past; ask again if this page is shown later.
+                self.requestedImageKey = nil
+            }
         }
     }
 

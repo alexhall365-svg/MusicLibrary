@@ -6,6 +6,7 @@ enum SidebarItem: Hashable {
     case allScores
     case recent
     case needsDetails
+    case collections
     case browse(FacetKind)
     case setlist(UUID)
     /// A Choir Library's music (its library key, see `CloudLibrary`).
@@ -99,6 +100,8 @@ struct RootView: View {
             ScoreCollectionView(scope: .recent)
         case .needsDetails:
             ScoreCollectionView(scope: .needsDetails)
+        case .collections:
+            ScoreCollectionView(scope: .collections)
         case .browse(let kind):
             BrowseView(kind: kind)
         case .setlist(let id):
@@ -230,7 +233,9 @@ struct AutoLabelBanner: View {
                     Image(systemName: "sparkles")
                         .foregroundStyle(Color.accentColor)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Apple Intelligence: \(min(labeler.done + 1, labeler.total)) of \(labeler.total)")
+                        Text(labeler.isScanningCollections
+                             ? "Apple Intelligence: looking for pieces in collections"
+                             : "Apple Intelligence: \(min(labeler.done + 1, labeler.total)) of \(labeler.total)")
                             .font(.footnote.weight(.semibold))
                             .monospacedDigit()
                             .lineLimit(1)

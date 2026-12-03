@@ -102,6 +102,8 @@ struct ScoreRecordValues: Codable, Equatable {
     var tags: [String] = []
     var notes = ""
     var extraFields: [String: String] = [:]
+    /// Contents of a collection as JSON (see `ScoreContents`).
+    var contents: String?
     var originalFileName = ""
     var contentHash = ""
     var pageCount = 0
@@ -123,6 +125,7 @@ struct ScoreRecordValues: Codable, Equatable {
         tags = score.tags
         notes = score.notes
         extraFields = score.extraFields
+        contents = score.contentsJSON
         originalFileName = score.originalFileName
         contentHash = score.contentHash
         pageCount = score.pageCount
@@ -146,6 +149,7 @@ struct ScoreRecordValues: Codable, Equatable {
            let fields = try? JSONDecoder().decode([String: String].self, from: data) {
             extraFields = fields
         }
+        contents = record["contents"] as? String
         originalFileName = record["originalFileName"] as? String ?? ""
         contentHash = record["contentHash"] as? String ?? ""
         pageCount = (record["pageCount"] as? Int) ?? Int((record["pageCount"] as? Int64) ?? 0)
@@ -171,6 +175,7 @@ struct ScoreRecordValues: Codable, Equatable {
             encoder.outputFormatting = .sortedKeys
             record["extraFields"] = (try? encoder.encode(extraFields)).flatMap { String(data: $0, encoding: .utf8) }
         }
+        record["contents"] = contents
         record["originalFileName"] = originalFileName
         record["contentHash"] = contentHash
         record["pageCount"] = pageCount
@@ -192,6 +197,7 @@ struct ScoreRecordValues: Codable, Equatable {
         if score.tags != tags { score.tags = tags }
         if score.notes != notes { score.notes = notes }
         if score.extraFields != extraFields { score.extraFields = extraFields }
+        if score.contentsJSON != contents { score.contentsJSON = contents }
         if score.originalFileName != originalFileName { score.originalFileName = originalFileName }
         if score.contentHash != contentHash { score.contentHash = contentHash }
         if score.pageCount != pageCount { score.pageCount = pageCount }
@@ -219,7 +225,7 @@ struct SetlistRecordValues: Codable, Equatable {
         name = setlist.name
         notes = setlist.notes
         createdAt = setlist.createdAt.timeIntervalSince1970.rounded(.down)
-        scoreIDs = setlist.orderedEntries.compactMap { $0.score?.id.uuidString }
+        scoreIDs = setlist.orderedEntries.compactMap(\.syncToken)
     }
 
     init(record: CKRecord) {

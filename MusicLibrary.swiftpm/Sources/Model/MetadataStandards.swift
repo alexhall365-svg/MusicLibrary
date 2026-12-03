@@ -112,7 +112,7 @@ enum ScoringNames {
 enum GenreNames {
     static let standard = [
         "Anthem", "Canticle", "Motet", "Mass", "Psalm", "Hymn", "Responses", "Carol",
-        "Introit", "Song", "Organ", "Instrumental", "Other",
+        "Introit", "Song", "Aria", "Organ", "Instrumental", "Other",
     ]
 
     private static let synonyms: [String: String] = [
@@ -128,6 +128,8 @@ enum GenreNames {
         "carol": "Carol", "christmas carol": "Carol", "introit": "Introit", "song": "Song",
         "part song": "Song", "partsong": "Song", "part-song": "Song", "organ": "Organ",
         "organ voluntary": "Organ", "voluntary": "Organ", "instrumental": "Instrumental",
+        "aria": "Aria", "air": "Aria", "recitative": "Aria", "recitative and aria": "Aria", "arioso": "Aria",
+        "opera aria": "Aria", "oratorio aria": "Aria", "duet": "Aria", "cavatina": "Aria",
         "other": "Other",
     ]
 

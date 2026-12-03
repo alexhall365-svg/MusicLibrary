@@ -50,7 +50,59 @@ enum MetadataExchangeCodec {
                 return MetadataExchangeFile(scores: entries, exportedAt: nil)
             }
         }
+        // A reply that was cut off part-way: keep every complete score in it.
+        if let text = String(data: data, encoding: .utf8) {
+            let salvaged = completeEntries(in: text).compactMap { try? decoder.decode(ExchangeEntry.self, from: $0) }
+            if !salvaged.isEmpty {
+                return MetadataExchangeFile(scores: salvaged, exportedAt: nil)
+            }
+        }
         throw ExchangeError.invalid(describe(firstError))
+    }
+
+    /// The complete JSON objects inside a "scores" list (or a bare list), even when
+    /// the text stops in the middle of a later one.
+    static func completeEntries(in text: String) -> [Data] {
+        let characters = Array(text)
+        var start: Int?
+        if let range = text.range(of: #""scores"\s*:\s*\["#, options: .regularExpression) {
+            start = text.distance(from: text.startIndex, to: range.upperBound)
+        } else if let bracket = characters.firstIndex(of: "[") {
+            start = bracket + 1
+        }
+        guard var index = start else { return [] }
+        var objects: [Data] = []
+        while index < characters.count {
+            // Find the next object at the top level of the list.
+            while index < characters.count, characters[index] != "{" {
+                if characters[index] == "]" { return objects }
+                index += 1
+            }
+            guard index < characters.count else { break }
+            var depth = 0
+            var inString = false
+            var escaped = false
+            var end: Int?
+            var cursor = index
+            while cursor < characters.count {
+                let character = characters[cursor]
+                if inString {
+                    if escaped { escaped = false } else if character == "\\" { escaped = true } else if character == "\"" { inString = false }
+                } else if character == "\"" {
+                    inString = true
+                } else if character == "{" {
+                    depth += 1
+                } else if character == "}" {
+                    depth -= 1
+                    if depth == 0 { end = cursor; break }
+                }
+                cursor += 1
+            }
+            guard let end else { break }  // Cut off inside this object.
+            objects.append(Data(String(characters[index...end]).utf8))
+            index = end + 1
+        }
+        return objects
     }
 
     private static func validated(_ file: MetadataExchangeFile) throws -> MetadataExchangeFile {

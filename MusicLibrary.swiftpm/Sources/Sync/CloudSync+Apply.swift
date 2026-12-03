@@ -231,24 +231,26 @@ extension CloudSync {
     /// scores aren't on this device yet.
     @discardableResult
     func link(_ setlist: Setlist, to scoreIDs: [String], context: ModelContext) -> Bool {
-        var scores: [Score] = []
+        var scores: [(score: Score, startPage: Int?)] = []
         var complete = true
         var cache: [UUID: Score] = [:]
         for raw in scoreIDs {
-            guard let id = UUID(uuidString: raw) else { continue }
+            guard let token = SetlistToken.parse(raw) else { continue }
+            let id = token.scoreID
             if let score = cache[id] ?? Self.fetchScore(id, context: context) {
                 cache[id] = score
-                scores.append(score)
+                scores.append((score, token.startPage))
             } else {
                 complete = false
             }
         }
-        let current = setlist.orderedEntries.compactMap { $0.score?.id }
-        guard current != scores.map(\.id) else { return complete }
+        let current = setlist.orderedEntries.compactMap(\.syncToken)
+        guard current != scores.map({ SetlistToken.make(scoreID: $0.score.id, startPage: $0.startPage) }) else { return complete }
         for entry in setlist.entries ?? [] { context.delete(entry) }
         setlist.entries = []
-        for (position, score) in scores.enumerated() {
-            let entry = SetlistEntry(position: position)
+        for (position, item) in scores.enumerated() {
+            let score = item.score
+            let entry = SetlistEntry(position: position, startPage: item.startPage)
             context.insert(entry)
             entry.score = score
             entry.setlist = setlist

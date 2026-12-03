@@ -49,7 +49,7 @@ private struct SetlistContentView: View {
                             .foregroundStyle(.secondary)
                             .frame(minWidth: 24, alignment: .trailing)
                         if let score = entry.score {
-                            ScoreListRow(score: score)
+                            ScoreListRow(score: score, piece: entry.piece)
                         }
                     }
                 }
@@ -105,10 +105,10 @@ private struct SetlistContentView: View {
     }
 
     private func play(from index: Int) {
-        let entries = setlist.orderedEntries.filter { $0.score != nil }
-        let scores = entries.compactMap(\.score)
-        guard !scores.isEmpty else { return }
-        appState.readerRequest = ReaderRequest(scores: scores, startIndex: min(index, scores.count - 1))
+        let items = setlist.readerItems
+        guard !items.scores.isEmpty else { return }
+        appState.readerRequest = ReaderRequest(
+            scores: items.scores, startIndex: min(index, items.scores.count - 1), pageRanges: items.ranges)
     }
 
     private func move(from source: IndexSet, to destination: Int) {
@@ -129,13 +129,13 @@ private struct SetlistContentView: View {
     }
 }
 
-/// Pick scores to add to a setlist, in the order you tap them.
+/// Pick scores, or single pieces of collections, to add to a setlist, in the order you tap them.
 struct AddScoresSheet: View {
     let setlist: Setlist
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Query private var scores: [Score]
-    @State private var selected: [UUID] = []
+    @State private var selected: [SetlistPick] = []
     @State private var searchText = ""
 
     /// A choir list can take that choir's music, or your own (which then joins the choir).
@@ -147,38 +147,21 @@ struct AddScoresSheet: View {
     var body: some View {
         let visible = LibraryFilter.apply(candidates, search: searchText, facet: nil, sort: .title)
         NavigationStack {
-            List(visible) { score in
-                Button {
-                    if let index = selected.firstIndex(of: score.id) {
-                        selected.remove(at: index)
-                    } else {
-                        selected.append(score.id)
-                    }
-                } label: {
-                    HStack(spacing: 12) {
-                        if let position = selected.firstIndex(of: score.id) {
-                            Text("\(position + 1)")
-                                .font(.caption.weight(.bold).monospacedDigit())
-                                .foregroundStyle(.white)
-                                .frame(width: 24, height: 24)
-                                .background(Color.accentColor, in: Circle())
-                        } else {
-                            Image(systemName: "circle")
-                                .font(.title3)
-                                .foregroundStyle(.secondary)
-                                .frame(width: 24, height: 24)
-                        }
-                        ScoreListRow(score: score)
+            List {
+                ForEach(visible) { score in
+                    pickRow(SetlistPick(scoreID: score.id), score: score, piece: nil)
+                    // Pieces inside a collection can be added on their own.
+                    ForEach(pieces(of: score)) { piece in
+                        pickRow(SetlistPick(scoreID: score.id, startPage: piece.page), score: score, piece: piece)
+                            .padding(.leading, 28)
                     }
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected.contains(score.id) ? .isSelected : [])
             }
             .listStyle(.plain)
             .searchable(text: $searchText, prompt: "Search scores")
             .safeAreaInset(edge: .bottom) {
                 if setlist.cloudLibrary != nil {
-                    Text("Your own scores you add here are copied into the group, so every member gets them. They stay in your library too.")
+                    Text("Your own scores you add here move into the group, so every member gets them.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .padding()
@@ -195,12 +178,62 @@ struct AddScoresSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(selected.isEmpty ? "Add" : "Add \(selected.count)") {
                         let byID = Dictionary(scores.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-                        LibraryActions.add(selected.compactMap { byID[$0] }, to: setlist, context: modelContext)
+                        let items = selected.compactMap { pick in byID[pick.scoreID].map { (score: $0, startPage: pick.startPage) } }
+                        LibraryActions.add(items, to: setlist, context: modelContext)
                         dismiss()
                     }
                     .disabled(selected.isEmpty)
                 }
             }
         }
+    }
+
+    /// The pieces of a collection to offer: those matching the search, or all of them.
+    private func pieces(of score: Score) -> [ContentsItem] {
+        guard score.isCollection else { return [] }
+        if searchText.trimmed.isEmpty { return score.contents.filter { $0.page > 0 } }
+        let matching = LibraryFilter.matchingContents(score, search: searchText)
+        return (matching.isEmpty ? score.contents : matching).filter { $0.page > 0 }
+    }
+
+    private func pickRow(_ pick: SetlistPick, score: Score, piece: ContentsItem?) -> some View {
+        Button {
+            if let index = selected.firstIndex(of: pick) {
+                selected.remove(at: index)
+            } else {
+                selected.append(pick)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                if let position = selected.firstIndex(of: pick) {
+                    Text("\(position + 1)")
+                        .font(.caption.weight(.bold).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .frame(width: 24, height: 24)
+                        .background(Color.accentColor, in: Circle())
+                } else {
+                    Image(systemName: "circle")
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 24, height: 24)
+                }
+                if let piece {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(piece.title)
+                            .lineLimit(1)
+                        Text([piece.credit, "p. \(piece.page)"].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                } else {
+                    ScoreListRow(score: score)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected.contains(pick) ? .isSelected : [])
     }
 }

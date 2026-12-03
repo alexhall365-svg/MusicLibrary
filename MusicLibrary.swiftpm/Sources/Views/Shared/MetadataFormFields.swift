@@ -15,11 +15,18 @@ struct MetadataFormFields: View {
                 .autocorrectionDisabled()
         }
         Section("Performance") {
-            TextField("Voicing / instrumentation", text: $metadata.scoring, prompt: Text("e.g. SATB + organ"))
+            Picker("Category", selection: categoryBinding) {
+                Text("Not set").tag(ScoreCategory?.none)
+                ForEach(ScoreCategory.allCases) { category in
+                    Text(category.label).tag(ScoreCategory?.some(category))
+                }
+            }
+            TextField("Voicing (optional)", text: $metadata.scoring, prompt: Text("e.g. SATB + organ"))
                 .autocorrectionDisabled()
             TextField("Key", text: $metadata.key, prompt: Text("e.g. G major"))
             TextField("Genre", text: $metadata.genre, prompt: Text("e.g. Anthem, Canticle, Motet"))
         }
+        ContentsFields(contents: $metadata.contents)
         Section {
             TagsField(tags: $metadata.tags)
         } header: {
@@ -64,6 +71,20 @@ struct MetadataFormFields: View {
             }
             Button("Cancel", role: .cancel) {}
         }
+    }
+}
+
+extension MetadataFormFields {
+    /// The category comes from the voicing; choosing a different one replaces the
+    /// voicing with the category's name ("Choir"), which can then be refined.
+    private var categoryBinding: Binding<ScoreCategory?> {
+        Binding(
+            get: { ScoreCategory.derive(scoring: metadata.scoring, genre: metadata.genre) },
+            set: { newValue in
+                guard newValue != ScoreCategory.derive(scoring: metadata.scoring, genre: metadata.genre) else { return }
+                metadata.scoring = newValue?.label ?? ""
+            }
+        )
     }
 }
 

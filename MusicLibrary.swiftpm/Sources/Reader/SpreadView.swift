@@ -203,6 +203,7 @@ final class SpreadContainerView: UIView {
             view.setAnnotating(annotating, tool: controller.pkTool, fingerDrawing: controller.fingerDrawing)
         }
         let changed = renderer !== self.renderer || pages != self.pages
+        renderer.setVisiblePages(pages)
         self.renderer = renderer
         self.pages = pages
         setNeedsLayout()
@@ -230,7 +231,8 @@ final class SpreadContainerView: UIView {
 
     private var lastPrefetchKey: String?
 
-    /// Renders the next two spreads and the previous one in the background.
+    /// Renders the next three spreads and the previous one in the background
+    /// (from the saved pages on disk when they're there).
     private func prefetchNeighbours() {
         guard let renderer, let first = pages.first, bounds.width > 0, bounds.height > 0 else { return }
         let perSpread = max(pages.count, 1)
@@ -240,7 +242,7 @@ final class SpreadContainerView: UIView {
 
         let slot = CGSize(width: bounds.width / CGFloat(perSpread), height: bounds.height)
         let scale = traitCollection.displayScale
-        let ahead = Array((first + perSpread)..<(first + perSpread * 3))
+        let ahead = Array((first + perSpread)..<(first + perSpread * (PageRenderer.spreadsAhead + 1)))
         let behind = Array(max(0, first - perSpread)..<first)
         for page in ahead + behind where page < renderer.pageCount {
             let size = renderer.pageSize(page)

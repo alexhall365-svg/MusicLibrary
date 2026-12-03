@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 
 enum LibraryScope: Hashable {
     case all, recent, needsDetails
+    /// Books and booklets of several pieces.
+    case collections
     case facet(Facet)
     /// A Choir Library's music.
     case library(String)
@@ -13,6 +15,7 @@ enum LibraryScope: Hashable {
         case .all: return "All Scores"
         case .recent: return "Recently Opened"
         case .needsDetails: return "Needs Details"
+        case .collections: return "Collections"
         case .facet(let facet): return facet.value
         case .library: return "Group Music"
         }
@@ -51,10 +54,14 @@ struct ScoreCollectionView: View {
         switch scope {
         case .all: base = base.filter(\.isPersonal)
         case .recent: base = base.filter { $0.lastOpened != nil }
+        case .collections: base = base.filter(\.isCollection)
         case .needsDetails: base = base.filter { $0.needsAttention && sync.canEdit($0) }
         case .facet(let value): facet = value
         case .library(let key): base = base.filter { $0.cloudLibrary == key }
         }
+        // A score you've added to a group is also there as a group copy: show it once,
+        // except in the group's own list.
+        if case .library = scope {} else { base = LibraryFilter.uniqueByFile(base) }
         return LibraryFilter.apply(base, search: searchText, facet: facet, sort: sort)
     }
 
@@ -274,6 +281,7 @@ struct ScoreCollectionView: View {
         switch scope {
         case .needsDetails: return "Every score has its details"
         case .recent: return "Nothing opened yet"
+        case .collections: return "No collections yet. A carol book or service booklet becomes one when its pieces are found, or when you list them in Score Details."
         default: return "No scores here"
         }
     }
@@ -330,7 +338,7 @@ struct ScoreCollectionView: View {
             Button { tapped(score) } label: {
                 HStack(spacing: 12) {
                     if isSelecting { SelectionMark(isSelected: selection.contains(score.id)) }
-                    ScoreListRow(score: score)
+                    ScoreListRow(score: score, matchingPieces: matchingPieces(of: score))
                 }
             }
             .buttonStyle(.plain)
@@ -376,7 +384,7 @@ struct ScoreCollectionView: View {
         if score.isPersonal {
             ForEach(sync.editableChoirs) { choir in
                 Button("Add to \(choir.name)", systemImage: "person.3") {
-                    LibraryActions.copyToChoir([score], library: choir.id, context: modelContext)
+                    LibraryActions.moveToChoir([score], library: choir.id, context: modelContext)
                 }
             }
         } else if canEdit {
@@ -389,7 +397,7 @@ struct ScoreCollectionView: View {
     }
 
     /// Choir lists these scores can go in: lists in their own choir, or (for
-    /// your own scores) lists in a group you can edit, which copies them into it.
+    /// your own scores) lists in a group you can edit, which moves them into it.
     private func choirLists(for scores: [Score]) -> [Setlist] {
         setlists.filter { list in
             guard let library = list.cloudLibrary, sync.canEdit(library) else { return false }
@@ -398,7 +406,21 @@ struct ScoreCollectionView: View {
     }
 
     private func open(_ score: Score) {
-        appState.readerRequest = ReaderRequest(scores: [score], startIndex: 0)
+        // Found by a piece inside a collection: open at that piece.
+        let piece = matchingPieces(of: score).first { $0.page > 0 }
+        appState.readerRequest = ReaderRequest(scores: [score], startIndex: 0, startPage: piece?.pageIndex)
+    }
+
+    /// Pieces inside a collection that the search or the browsed composer/genre matched.
+    private func matchingPieces(of score: Score) -> [ContentsItem] {
+        guard score.isCollection else { return [] }
+        if !searchText.trimmed.isEmpty {
+            return LibraryFilter.matchingContents(score, search: searchText)
+        }
+        if case .facet(let facet) = scope {
+            return LibraryFilter.matchingContents(score, facet: facet)
+        }
+        return []
     }
 }
 
@@ -449,6 +471,10 @@ struct ScoreGridItem: View {
 
 struct ScoreListRow: View {
     let score: Score
+    /// A piece inside the collection to show instead (setlist entries).
+    var piece: ContentsItem? = nil
+    /// Pieces inside the collection that matched a search or browse.
+    var matchingPieces: [ContentsItem] = []
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
@@ -459,13 +485,36 @@ struct ScoreListRow: View {
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                 .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
             VStack(alignment: .leading, spacing: 2) {
-                Text(score.displayTitle)
-                    .font(.body.weight(.medium))
-                    .lineLimit(1)
-                Text(score.subtitle.isEmpty ? "Unknown composer" : score.subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                if let piece {
+                    Text(piece.title)
+                        .font(.body.weight(.medium))
+                        .lineLimit(1)
+                    Text([piece.credit, "in \(score.displayTitle), p. \(piece.page)"].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                } else {
+                    Text(score.displayTitle)
+                        .font(.body.weight(.medium))
+                        .lineLimit(1)
+                    Text(score.subtitle.isEmpty ? "Unknown composer" : score.subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    if let first = matchingPieces.first {
+                        Label(matchingPieces.count == 1
+                              ? "Contains \(first.title)\(first.page > 0 ? ", p. \(first.page)" : "")"
+                              : "Contains \(first.title) and \(matchingPieces.count - 1) more",
+                              systemImage: "text.book.closed")
+                            .font(.caption)
+                            .foregroundStyle(Color.accentColor)
+                            .lineLimit(1)
+                    } else if score.isCollection {
+                        Label("\(score.contents.count) pieces", systemImage: "text.book.closed")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+                }
             }
             Spacer()
             if !score.scoring.isEmpty && sizeClass != .compact {

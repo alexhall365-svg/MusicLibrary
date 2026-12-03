@@ -29,6 +29,8 @@ final class ThumbnailCache: @unchecked Sendable {
     func remove(_ scoreID: UUID) {
         memory.removeObject(forKey: scoreID.uuidString as NSString)
         try? FileManager.default.removeItem(at: paths.thumbnailURL(for: scoreID))
+        // Saved page images go whenever the thumbnail does (the score was deleted or replaced).
+        PageImageStore.shared.remove(scoreID: scoreID)
     }
 
     private func loadOrRender(scoreID: UUID, pdfURL: URL) -> UIImage? {

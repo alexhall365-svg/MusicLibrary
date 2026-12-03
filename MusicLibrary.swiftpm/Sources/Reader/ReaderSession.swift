@@ -6,6 +6,8 @@ import Observation
 @Observable
 final class ReaderSession {
     let scores: [Score]
+    /// The pages each setlist entry plays; nil (or missing) means the whole score.
+    let pageRanges: [Range<Int>?]
     private(set) var scoreIndex: Int
     private(set) var renderer: PageRenderer
     private(set) var pageIndex = 0
@@ -20,9 +22,10 @@ final class ReaderSession {
 
     private static let twoUpKey = "reader.twoUpInLandscape"
 
-    init(scores: [Score], startIndex: Int) {
+    init(scores: [Score], startIndex: Int, pageRanges: [Range<Int>?] = [], startPage: Int? = nil) {
         precondition(!scores.isEmpty, "The reader needs at least one score")
         self.scores = scores
+        self.pageRanges = pageRanges
         let index = min(max(startIndex, 0), scores.count - 1)
         self.scoreIndex = index
         let score = scores[index]
@@ -30,6 +33,11 @@ final class ReaderSession {
         self.twoUpEnabled = UserDefaults.standard.object(forKey: Self.twoUpKey) as? Bool ?? true
         // A setlist always starts each piece at the top; a single score resumes.
         self.pageIndex = scores.count > 1 ? 0 : min(score.lastPageIndex, max(renderer.pageCount - 1, 0))
+        if let range = pageRanges.indices.contains(index) ? pageRanges[index] : nil {
+            self.pageIndex = range.lowerBound
+        } else if let startPage {
+            self.pageIndex = startPage
+        }
         score.lastOpened = Date()
         normalize()
     }
@@ -49,8 +57,26 @@ final class ReaderSession {
         return Array(pageIndex..<min(pageIndex + pagesPerSpread, pageCount))
     }
 
-    var canGoForward: Bool { pageIndex + pagesPerSpread < pageCount || hasNextScore }
-    var canGoBack: Bool { pageIndex > 0 || hasPreviousScore }
+    /// The pages of the current setlist entry: one piece of a collection, or every page.
+    var currentRange: Range<Int> {
+        let all = 0..<max(pageCount, 1)
+        guard pageRanges.indices.contains(scoreIndex), let range = pageRanges[scoreIndex] else { return all }
+        return range.clamped(to: all)
+    }
+
+    /// The piece being played when a setlist entry is one piece of a collection.
+    var currentPiece: ContentsItem? {
+        guard pageRanges.indices.contains(scoreIndex), let range = pageRanges[scoreIndex] else { return nil }
+        return currentScore.contents.first { $0.pageIndex == range.lowerBound }
+    }
+
+    /// In a collection, the piece on the page being shown.
+    var pieceOnPage: ContentsItem? {
+        currentScore.contents.filter { $0.page > 0 && $0.pageIndex <= pageIndex }.max { $0.page < $1.page }
+    }
+
+    var canGoForward: Bool { pageIndex + pagesPerSpread < currentRange.upperBound || hasNextScore }
+    var canGoBack: Bool { pageIndex > currentRange.lowerBound || hasPreviousScore }
 
     var pageLabel: String {
         guard let first = visiblePages.first, let last = visiblePages.last else { return "" }
@@ -77,7 +103,7 @@ final class ReaderSession {
 
     func nextPage() {
         let next = pageIndex + pagesPerSpread
-        if next < pageCount {
+        if next < currentRange.upperBound {
             pageIndex = next
             saveProgress()
         } else if hasNextScore {
@@ -86,8 +112,8 @@ final class ReaderSession {
     }
 
     func previousPage() {
-        if pageIndex > 0 {
-            pageIndex = max(0, pageIndex - pagesPerSpread)
+        if pageIndex > currentRange.lowerBound {
+            pageIndex = max(currentRange.lowerBound, pageIndex - pagesPerSpread)
             normalize()
             saveProgress()
         } else if hasPreviousScore {
@@ -119,7 +145,7 @@ final class ReaderSession {
         let score = currentScore
         renderer = PageRenderer(scoreID: score.id, url: score.fileURL)
         score.lastOpened = Date()
-        pageIndex = atEnd ? max(pageCount - 1, 0) : 0
+        pageIndex = atEnd ? max(currentRange.upperBound - 1, 0) : currentRange.lowerBound
         normalize()
     }
 

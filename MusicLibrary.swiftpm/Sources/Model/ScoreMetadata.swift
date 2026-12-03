@@ -14,6 +14,10 @@ struct ScoreMetadata: Equatable, Codable, Sendable {
     var notes: String = ""
     /// Custom fields added by the user.
     var extra: [String: String] = [:]
+    /// The pieces inside a collection PDF; empty for a single piece.
+    var contents: [ContentsItem] = []
+
+    var isCollection: Bool { !contents.isEmpty }
 
     var isMissingEssentials: Bool {
         title.trimmed.isEmpty || composer.trimmed.isEmpty
@@ -41,6 +45,7 @@ struct ScoreMetadata: Equatable, Codable, Sendable {
             }
         }
         copy.extra = cleanExtra
+        copy.contents = ScoreContents.normalized(contents)
         return copy
     }
 
@@ -65,7 +70,7 @@ struct ScoreMetadata: Equatable, Codable, Sendable {
 
 /// The standard fields, in display order.
 enum MetadataField: String, CaseIterable, Identifiable, Sendable {
-    case title, composer, catalogueNumber, scoring, key, genre, tags, notes
+    case title, composer, catalogueNumber, scoring, key, genre, tags, notes, contents
 
     var id: String { rawValue }
 
@@ -79,6 +84,7 @@ enum MetadataField: String, CaseIterable, Identifiable, Sendable {
         case .genre: return "Genre"
         case .tags: return "Tags"
         case .notes: return "Notes"
+        case .contents: return "Contents"
         }
     }
 
@@ -92,6 +98,7 @@ enum MetadataField: String, CaseIterable, Identifiable, Sendable {
         case .genre: return metadata.genre
         case .tags: return metadata.tags.joined(separator: ", ")
         case .notes: return metadata.notes
+        case .contents: return metadata.contents.map(\.summary).joined(separator: "\n")
         }
     }
 }

@@ -2,7 +2,9 @@ name: TestFlight
 
 # Builds, signs and uploads the app to App Store Connect / TestFlight.
 # Run it from the Actions tab ("Run workflow").
-# It also runs monthly so TestFlight builds never reach their 90-day expiry.
+# It also runs monthly so TestFlight builds never reach their 90-day expiry; that
+# run is skipped when a recent build exists. Every run first checks it isn't
+# building older code than the last upload (see the "check" job).
 #
 # Configuration (see docs/maintainers.md):
 #   Repository variables: APP_BUNDLE_ID, APPLE_TEAM_ID (optional: APP_DISPLAY_NAME,
@@ -22,6 +24,10 @@ on:
         description: "Build to submit to the App Store (lets App Review make a test purchase)"
         type: boolean
         default: false
+      allow_missing_work:
+        description: "Allow a build that lacks changes already on TestFlight (normally refused)"
+        type: boolean
+        default: false
   schedule:
     - cron: "17 4 1 * *"
 
@@ -29,12 +35,71 @@ concurrency:
   group: testflight
   cancel-in-progress: false
 
-# The workflow token can only read the code.
+# The workflow token can only read the code and the list of earlier runs.
 permissions:
   contents: read
+  actions: read
 
 jobs:
+  # Guards against a build that would replace newer work on testers' devices.
+  # TestFlight installs the highest build number, so an upload made from older
+  # code (e.g. the monthly run building the main branch while newer work waits
+  # in a pull request) would silently take features away.
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check this build includes everything already on TestFlight
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          ALLOW_MISSING_WORK: ${{ inputs.allow_missing_work || false }}
+        run: |
+          runs=$(gh api "repos/${{ github.repository }}/actions/workflows/testflight.yml/runs?status=success&per_page=20" \
+            --jq '[.workflow_runs[] | select(.id != ${{ github.run_id }})][0] | "\(.head_sha) \(.created_at) \(.run_number + 100)"')
+          if [ -z "$runs" ] || [ "$runs" = "null" ]; then
+            echo "No earlier upload found."
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          read -r previous_sha previous_date previous_build <<< "$runs"
+          echo "Last upload: build $previous_build from ${previous_sha:0:7} on $previous_date"
+
+          # The monthly run only stops builds expiring: skip it when a build is recent.
+          if [ "$EVENT" = "schedule" ]; then
+            age_days=$(( ( $(date +%s) - $(date -d "$previous_date" +%s) ) / 86400 ))
+            if [ "$age_days" -lt 60 ]; then
+              echo "::notice::Skipped: build $previous_build is only $age_days days old, so nothing is close to expiring."
+              echo "go=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          git fetch --quiet origin "$previous_sha" 2>/dev/null || true
+          if git merge-base --is-ancestor "$previous_sha" HEAD 2>/dev/null; then
+            echo "This build includes everything in build $previous_build."
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          missing=$(git log --oneline "HEAD..$previous_sha" 2>/dev/null | head -20)
+          if [ "$ALLOW_MISSING_WORK" = "true" ]; then
+            echo "::warning::Building anyway (allow_missing_work): this build lacks changes from build $previous_build."
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "::error::This build would remove changes that are in build $previous_build (from ${previous_sha:0:7}). Merge that work into this branch first, or tick 'allow_missing_work' if that's really intended. Missing commits:"
+          echo "${missing:-(the earlier build's commit isn't in this branch's history)}"
+          exit 1
+
   upload:
+    needs: check
+    if: needs.check.outputs.go == 'true'
     runs-on: macos-15
     timeout-minutes: 45
     env:

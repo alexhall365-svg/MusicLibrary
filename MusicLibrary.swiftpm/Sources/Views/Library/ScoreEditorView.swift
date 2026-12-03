@@ -124,19 +124,27 @@ struct ScoreEditorView: View {
     }
 
     private func fillWithAppleIntelligence() async {
-        guard let suggester = AppleIntelligence.makeSuggester() else {
+        guard let pipeline = LabellingPipeline.appleIntelligence(
+            library: (try? modelContext.fetch(FetchDescriptor<Score>())) ?? []) else {
             fillNote = AppleIntelligence.status.message
             return
         }
         isFilling = true
-        defer { isFilling = false }
-        if score.extractedText == nil {
-            score.extractedText = await TextExtractor.extractText(from: score.fileURL)
+        defer {
+            isFilling = false
+            ReferenceCatalog.releaseShared()
         }
-        let input = SuggestionInput(fileName: score.originalFileName, extractedText: score.extractedText)
-        guard let suggestion = await suggester.suggest(for: input) else {
+        guard let result = await pipeline.label(fileURL: score.fileURL, fileName: score.originalFileName) else {
             fillNote = "Apple Intelligence couldn't read this score."
             return
+        }
+        if score.extractedText == nil { score.extractedText = result.extractedText }
+        var suggestion = result.suggestion
+        if result.shouldScanForPieces {
+            fillNote = "Looking for the pieces inside…"
+            let items = await pipeline.scanForPieces(fileURL: score.fileURL)
+            let pdfTitle = await LabellingPipeline.read(score.fileURL)?.title
+            LabellingPipeline.applyContents(items, to: &suggestion, fileName: score.originalFileName, pdfTitle: pdfTitle)
         }
         metadata = AutoLabelLogic.merged(suggestion.metadata, into: metadata)
         metadataVersion += 1
