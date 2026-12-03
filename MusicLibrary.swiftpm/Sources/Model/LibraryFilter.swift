@@ -74,9 +74,9 @@ enum LibraryFilter {
         return sorted(result, by: sort)
     }
 
-    /// One score per PDF. Adding your own score to a group makes a group copy of the
-    /// same file; outside the group's own view, only one of them is shown (your own
-    /// copy when there is one). Scores without a content hash are always kept.
+    /// One score per PDF, in case the same file is both in your library and in a
+    /// group (your own copy is shown when there is one). Scores without a content
+    /// hash are always kept.
     static func uniqueByFile(_ scores: [Score]) -> [Score] {
         var chosen: [String: Score] = [:]
         var order: [String] = []
@@ -97,33 +97,51 @@ enum LibraryFilter {
         return order.compactMap { chosen[$0] } + result
     }
 
+    /// Text as search compares it: case and accents ignored, apostrophes of every
+    /// kind (straight, curly, backtick) left out, and hyphens and dashes read as
+    /// spaces. So "faure" finds "Fauré", "shepherds" and "Shepherd’s" find
+    /// "Shepherd's", and "ding dong" finds "Ding-dong".
+    static func searchKey(_ text: String) -> String {
+        let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        var result = ""
+        result.reserveCapacity(folded.count)
+        for character in folded {
+            if "'’‘`´ʼ′".contains(character) { continue }
+            result.append("-‐‑‒–—―".contains(character) ? " " : character)
+        }
+        return result
+    }
+
+    /// The words of a search, compared as `searchKey` does.
+    static func searchTokens(_ search: String) -> [String] {
+        searchKey(search).split(whereSeparator: { $0.isWhitespace }).map(String.init)
+    }
+
+    private static func allTokens(_ tokens: [String], in fields: [String]) -> Bool {
+        let keys = fields.filter { !$0.isEmpty }.map(searchKey)
+        return tokens.allSatisfy { token in keys.contains { $0.contains(token) } }
+    }
+
     /// Every word in the search must appear in at least one field.
-    /// Case and accents are ignored, so "faure" finds "Fauré".
     static func matches(_ score: Score, search: String) -> Bool {
-        let tokens = search.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let tokens = searchTokens(search)
         guard !tokens.isEmpty else { return true }
         let category = ScoreCategory.derive(scoring: score.scoring, genre: score.genre)?.label ?? ""
         let fields = [
             score.displayTitle, score.composer, score.catalogueNumber, score.scoring, category,
             score.key, score.genre, score.notes, score.originalFileName,
         ] + score.tags + Array(score.extraFields.values)
-        let matchesScore = tokens.allSatisfy { token in
-            fields.contains { $0.range(of: token, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
-        }
-        return matchesScore || !matchingContents(score, search: search).isEmpty
+        return allTokens(tokens, in: fields) || !matchingContents(score, search: search).isEmpty
     }
 
     /// Pieces inside a collection that match a search: every word must appear in
     /// the piece's title, composer, arranger or catalogue number.
     static func matchingContents(_ score: Score, search: String) -> [ContentsItem] {
         guard score.isCollection else { return [] }
-        let tokens = search.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let tokens = searchTokens(search)
         guard !tokens.isEmpty else { return [] }
         return score.contents.filter { item in
-            let fields = [item.title, item.composer, item.arranger, item.catalogueNumber]
-            return tokens.allSatisfy { token in
-                fields.contains { $0.range(of: token, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
-            }
+            allTokens(tokens, in: [item.title, item.composer, item.arranger, item.catalogueNumber])
         }
     }
 
@@ -219,6 +237,6 @@ enum LibraryFilter {
     }
 
     private static func same(_ a: String, _ b: String) -> Bool {
-        a.compare(b, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        searchKey(a) == searchKey(b)
     }
 }

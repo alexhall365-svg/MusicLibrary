@@ -114,7 +114,11 @@ enum ComposerNames {
 
     /// The standard form of a composer's name.
     static func normalized(_ raw: String) -> String {
+        // One kind of apostrophe, so "O’Regan" and "O'Regan" are one composer.
         let text = raw.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+            .replacingOccurrences(of: "’", with: "'")
+            .replacingOccurrences(of: "‘", with: "'")
+            .replacingOccurrences(of: "ʼ", with: "'")
         guard !text.isEmpty else { return "" }
         if let standard = standardNames[fold(text)] { return standard }
         // Leave combinations ("Bach/Gounod", "Byrd & Tallis") as typed.

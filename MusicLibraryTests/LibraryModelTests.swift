@@ -52,6 +52,22 @@ final class LibraryModelTests: XCTestCase {
         XCTAssertEqual(results.map(\.title), ["Cantique de Jean Racine"])
     }
 
+    func testSearchIgnoresApostrophesAndHyphens() {
+        _ = makeScore(ScoreMetadata(title: "While Shepherd's Watched", composer: "O'Regan, Tarik"))
+        _ = makeScore(ScoreMetadata(title: "Ding-dong merrily on high", composer: "Wood, Charles"))
+        _ = makeScore(ScoreMetadata(title: "Requiem", composer: "Fauré, Gabriel"))
+        let all = (try? context.fetch(FetchDescriptor<Score>())) ?? []
+        for search in ["shepherd’s", "shepherds", "Shepherd's watched", "o’regan", "oregan"] {
+            XCTAssertEqual(LibraryFilter.apply(all, search: search, facet: nil, sort: .title).map(\.title),
+                           ["While Shepherd's Watched"], search)
+        }
+        for search in ["ding dong", "ding-dong", "Ding–dong"] {
+            XCTAssertEqual(LibraryFilter.apply(all, search: search, facet: nil, sort: .title).map(\.title),
+                           ["Ding-dong merrily on high"], search)
+        }
+        XCTAssertEqual(ComposerNames.normalized("O’Regan, Tarik"), ComposerNames.normalized("O'Regan, Tarik"))
+    }
+
     func testFacetFilterAndCounts() throws {
         _ = makeScore(ScoreMetadata(title: "A", composer: "Byrd, William", tags: ["Advent", "Latin"]))
         _ = makeScore(ScoreMetadata(title: "B", composer: "byrd, william", tags: ["advent"]))
