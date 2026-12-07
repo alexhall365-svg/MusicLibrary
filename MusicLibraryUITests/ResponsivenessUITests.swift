@@ -1,7 +1,7 @@
 import XCTest
 
 /// Drives the app the way people do (quickly), on a large demo library, and
-/// fails if it ever stops responding. Run by the "Stress Test" workflow, which
+/// fails if it ever stops responding (e.g. leaving a composer page quickly). Run by the "Stress Test" workflow, which
 /// also samples the app's threads if it hangs.
 final class ResponsivenessUITests: XCTestCase {
     private var app: XCUIApplication!

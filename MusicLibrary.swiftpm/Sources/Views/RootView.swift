@@ -96,7 +96,6 @@ struct RootView: View {
         }
     }
 
-    @ViewBuilder
     /// The kind of page, without names, for the diagnostics trail.
     private static func diagnosticName(_ item: SidebarItem) -> String {
         switch item {
@@ -114,6 +113,7 @@ struct RootView: View {
         }
     }
 
+    @ViewBuilder
     private var detail: some View {
         switch selection {
         case .allScores, .none:
