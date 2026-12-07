@@ -6,6 +6,11 @@ name: Stress Test
 # the log shows exactly where the main thread was stuck.
 
 on:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - ".github/workflows/stress.yml"
+      - "MusicLibraryUITests/**"
   workflow_dispatch:
     inputs:
       test:
@@ -79,7 +84,7 @@ jobs:
           ) &
           SAMPLER=$!
           ONLY=""
-          if [ -n "${{ inputs.test }}" ]; then ONLY="-only-testing:MusicLibraryUITests/${{ inputs.test }}"; fi
+          if [ -n "${{ inputs.test || '' }}" ]; then ONLY="-only-testing:MusicLibraryUITests/${{ inputs.test || '' }}"; fi
           set +e
           xcodebuild test-without-building \
             -project MusicLibrary.xcodeproj -scheme StressTests \
