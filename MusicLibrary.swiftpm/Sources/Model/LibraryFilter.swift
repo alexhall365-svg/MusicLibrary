@@ -213,6 +213,33 @@ enum LibraryFilter {
             .sorted { compare($0.value, $1.value) }
     }
 
+    /// Scores in folders by composer, alphabetical, each keeping the given order.
+    /// A collection appears under each composer in it; scores with no composer
+    /// go last, under `unknownComposer`.
+    static func groupedByComposer(_ scores: [Score]) -> [(composer: String, scores: [Score])] {
+        let merged = ComposerNames.mergedNames(scores.flatMap { values(of: .composer, for: $0) })
+        var groups: [String: [Score]] = [:]
+        var display: [String: String] = [:]
+        var unknown: [Score] = []
+        for score in scores {
+            var seen = Set<String>()
+            for value in values(of: .composer, for: score).map({ merged[$0] ?? $0 }) {
+                let key = value.lowercased()
+                guard seen.insert(key).inserted else { continue }
+                groups[key, default: []].append(score)
+                if display[key] == nil { display[key] = value }
+            }
+            if seen.isEmpty { unknown.append(score) }
+        }
+        var result = groups.keys
+            .map { (composer: display[$0] ?? $0, scores: groups[$0] ?? []) }
+            .sorted { compare($0.composer, $1.composer) }
+        if !unknown.isEmpty { result.append((composer: unknownComposer, scores: unknown)) }
+        return result
+    }
+
+    static let unknownComposer = "No Composer"
+
     static func values(of kind: FacetKind, for score: Score) -> [String] {
         let raw: [String]
         switch kind {

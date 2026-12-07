@@ -109,6 +109,20 @@ final class LibraryModelTests: XCTestCase {
         XCTAssertEqual(sorted.map(\.title), ["Just added", "Opened today", "Old"])
     }
 
+    func testGroupedByComposerFoldersAlphabeticalWithUnknownLast() throws {
+        let a = makeScore(ScoreMetadata(title: "Ave verum", composer: "Mozart"))
+        let b = makeScore(ScoreMetadata(title: "Jesu meine Freude", composer: "Bach"))
+        let c = makeScore(ScoreMetadata(title: "Lacrimosa", composer: "Mozart"))
+        let d = makeScore(ScoreMetadata(title: "Folk song"))
+        let groups = LibraryFilter.groupedByComposer([a, b, c, d])
+        XCTAssertEqual(groups.count, 3)
+        XCTAssertEqual(groups.last?.composer, LibraryFilter.unknownComposer)
+        XCTAssertEqual(groups.last?.scores.map(\.title), ["Folk song"])
+        let mozart = try XCTUnwrap(groups.first { $0.scores.contains { $0.title == "Ave verum" } })
+        XCTAssertEqual(mozart.scores.map(\.title), ["Ave verum", "Lacrimosa"])
+        XCTAssertTrue(groups.firstIndex { $0.scores.contains { $0.title == "Jesu meine Freude" } }! < groups.firstIndex { $0.composer == mozart.composer }!)
+    }
+
     func testSetlistOrderingAndCascade() throws {
         let first = makeScore(ScoreMetadata(title: "Introit"))
         let second = makeScore(ScoreMetadata(title: "Anthem"))

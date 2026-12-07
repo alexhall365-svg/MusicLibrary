@@ -32,6 +32,8 @@ struct ScoreCollectionView: View {
     @Query(sort: \Setlist.name) private var setlists: [Setlist]
     @AppStorage("library.sortOrder") private var sortRaw = ScoreSort.recent.rawValue
     @AppStorage("library.layout") private var layoutRaw = "grid"
+    @AppStorage("library.groupByComposer") private var groupByComposer = false
+    @State private var openFolders: Set<String> = []
     @State private var searchText = ""
     @State private var isDropTargeted = false
     @State private var showingPaywall = false
@@ -65,23 +67,7 @@ struct ScoreCollectionView: View {
 
     var body: some View {
         let visible = scores
-        Group {
-            if case .library = scope, visible.isEmpty, searchText.isEmpty {
-                emptyChoir
-            } else if allScores.isEmpty {
-                emptyLibrary
-            } else if visible.isEmpty {
-                if searchText.isEmpty {
-                    ContentUnavailableView(emptyTitle, systemImage: "music.note")
-                } else {
-                    ContentUnavailableView.search(text: searchText)
-                }
-            } else if layoutRaw == "list" {
-                list(visible)
-            } else {
-                grid(visible)
-            }
-        }
+        content(visible)
         .navigationTitle(isSelecting ? selectionTitle : title)
         .navigationBarTitleDisplayMode(isSelecting ? .inline : .automatic)
         .searchable(text: $searchText, prompt: "Title, composer, catalogue…")
@@ -116,6 +102,14 @@ struct ScoreCollectionView: View {
                 }
             } else {
                 ToolbarItemGroup(placement: .primaryAction) {
+                    if canGroup {
+                        Button {
+                            withAnimation { groupByComposer.toggle() }
+                        } label: {
+                            Label(groupByComposer ? "Show All Together" : "Group by Composer",
+                                  systemImage: groupByComposer ? "folder.fill" : "folder")
+                        }
+                    }
                     sortMenu
                     Button {
                         layoutRaw = layoutRaw == "list" ? "grid" : "list"
@@ -189,6 +183,28 @@ struct ScoreCollectionView: View {
                     if demo == "delete" { pendingDeletion = selectedScores(in: visible) }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ visible: [Score]) -> some View {
+        if case .library = scope, visible.isEmpty, searchText.isEmpty {
+            emptyChoir
+        } else if allScores.isEmpty {
+            emptyLibrary
+        } else if visible.isEmpty {
+            if searchText.isEmpty {
+                ContentUnavailableView(emptyTitle, systemImage: "music.note")
+            } else {
+                ContentUnavailableView.search(text: searchText)
+            }
+        } else if isGrouped {
+            let groups = LibraryFilter.groupedByComposer(visible)
+            if layoutRaw == "list" { groupedList(groups) } else { groupedGrid(groups) }
+        } else if layoutRaw == "list" {
+            list(visible)
+        } else {
+            grid(visible)
         }
     }
 
@@ -309,48 +325,145 @@ struct ScoreCollectionView: View {
     private func grid(_ scores: [Score]) -> some View {
         ScrollView {
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: sizeClass == .compact ? 140 : 170), spacing: 20)],
+                columns: gridColumns,
                 alignment: .leading,
                 spacing: 28
             ) {
-                ForEach(scores) { score in
-                    Button { tapped(score) } label: {
-                        ScoreGridItem(score: score)
-                            .overlay(alignment: .topLeading) {
-                                if isSelecting { SelectionMark(isSelected: selection.contains(score.id)).padding(6) }
-                            }
-                            .opacity(isSelecting && !selection.contains(score.id) ? 0.75 : 1)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isSelecting && selection.contains(score.id) ? .isSelected : [])
-                    .contextMenu { if !isSelecting { menu(for: score) } }
-                }
+                ForEach(scores) { score in gridCell(score) }
             }
             .padding()
         }
     }
 
-    private func list(_ scores: [Score]) -> some View {
-        List(scores) { score in
-            Button { tapped(score) } label: {
-                HStack(spacing: 12) {
-                    if isSelecting { SelectionMark(isSelected: selection.contains(score.id)) }
-                    ScoreListRow(score: score, matchingPieces: matchingPieces(of: score))
+    private var gridColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: sizeClass == .compact ? 140 : 170), spacing: 20)]
+    }
+
+    private func gridCell(_ score: Score) -> some View {
+        Button { tapped(score) } label: {
+            ScoreGridItem(score: score)
+                .overlay(alignment: .topLeading) {
+                    if isSelecting { SelectionMark(isSelected: selection.contains(score.id)).padding(6) }
+                }
+                .opacity(isSelecting && !selection.contains(score.id) ? 0.75 : 1)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelecting && selection.contains(score.id) ? .isSelected : [])
+        .contextMenu { if !isSelecting { menu(for: score) } }
+    }
+
+    // MARK: Composer folders (groups)
+
+    /// Group music can be shown in folders by composer.
+    private var canGroup: Bool {
+        if case .library = scope { return true }
+        return false
+    }
+
+    private var isGrouped: Bool { canGroup && groupByComposer }
+
+    /// Folders start closed; a search opens them all so matches are visible.
+    private func isOpen(_ composer: String) -> Bool {
+        !searchText.isEmpty || openFolders.contains(composer)
+    }
+
+    private func folderBinding(_ composer: String) -> Binding<Bool> {
+        Binding(
+            get: { isOpen(composer) },
+            set: { open in
+                if open { openFolders.insert(composer) } else { openFolders.remove(composer) }
+            })
+    }
+
+    private func folderHeader(_ composer: String, count: Int) -> some View {
+        Button {
+            withAnimation(.snappy(duration: 0.2)) { folderBinding(composer).wrappedValue.toggle() }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: isOpen(composer) ? "folder.fill" : "folder")
+                    .font(.title3)
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 28)
+                Text(composer)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Spacer()
+                Text("\(count)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .rotationEffect(.degrees(isOpen(composer) ? 90 : 0))
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(isOpen(composer) ? "Closes the folder" : "Opens the folder")
+    }
+
+    private func groupedGrid(_ groups: [(composer: String, scores: [Score])]) -> some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 10) {
+                ForEach(groups, id: \.composer) { group in
+                    folderHeader(group.composer, count: group.scores.count)
+                    if isOpen(group.composer) {
+                        LazyVGrid(columns: gridColumns, alignment: .leading, spacing: 28) {
+                            ForEach(group.scores) { score in gridCell(score) }
+                        }
+                        .padding(.vertical, 12)
+                    }
                 }
             }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(isSelecting && selection.contains(score.id) ? .isSelected : [])
-            .contextMenu { if !isSelecting { menu(for: score) } }
-            .swipeActions {
-                if !isSelecting && sync.canEdit(score) {
-                    if score.isPersonal {
-                        Button("Delete", systemImage: "trash", role: .destructive) { pendingDeletion = [score] }
+            .padding()
+        }
+        .background(Color(.systemGroupedBackground))
+    }
+
+    private func groupedList(_ groups: [(composer: String, scores: [Score])]) -> some View {
+        List {
+            ForEach(groups, id: \.composer) { group in
+                Section(isExpanded: folderBinding(group.composer)) {
+                    ForEach(group.scores) { score in listRow(score) }
+                } header: {
+                    HStack {
+                        Label(group.composer, systemImage: "folder")
+                        Spacer()
+                        Text("\(group.scores.count)").foregroundStyle(.secondary)
                     }
-                    Button("Details", systemImage: "info.circle") { appState.editingScore = score }
                 }
             }
         }
-        .listStyle(.plain)
+        .listStyle(.sidebar)
+    }
+
+    private func list(_ scores: [Score]) -> some View {
+        List(scores) { score in listRow(score) }
+            .listStyle(.plain)
+    }
+
+    private func listRow(_ score: Score) -> some View {
+        Button { tapped(score) } label: {
+            HStack(spacing: 12) {
+                if isSelecting { SelectionMark(isSelected: selection.contains(score.id)) }
+                ScoreListRow(score: score, matchingPieces: matchingPieces(of: score))
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelecting && selection.contains(score.id) ? .isSelected : [])
+        .contextMenu { if !isSelecting { menu(for: score) } }
+        .swipeActions {
+            if !isSelecting && sync.canEdit(score) {
+                if score.isPersonal {
+                    Button("Delete", systemImage: "trash", role: .destructive) { pendingDeletion = [score] }
+                }
+                Button("Details", systemImage: "info.circle") { appState.editingScore = score }
+            }
+        }
     }
 
     @ViewBuilder
