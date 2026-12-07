@@ -160,7 +160,6 @@ final class ZoomableSpreadView: UIView, UIScrollViewDelegate, UIPencilInteractio
 
     // MARK: Page-turn animation
 
-    /// A quick page turn: the old page swings away from its spine, revealing the new one.
     /// Whether two sets of shown pages touch or overlap, i.e. one turn apart.
     static func isAdjacent(_ a: [Int], _ b: [Int]) -> Bool {
         guard let aMin = a.min(), let aMax = a.max(),

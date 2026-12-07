@@ -124,16 +124,29 @@ struct PageEditorView: View {
 
     private func load() async {
         let url = score.fileURL
-        let count = PDFDocument(url: url)?.pageCount ?? 0
+        let count = score.pageCount > 0 ? score.pageCount
+            : await Task.detached { PDFDocument(url: url)?.pageCount ?? 0 }.value
         originalCount = count
         edits = (0..<count).map { PageEdit(source: $0) }
-        // Small pictures of each page, made in the background.
-        for index in 0..<count {
-            let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
-                guard let page = PDFDocument(url: url)?.page(at: index) else { return nil }
-                return page.thumbnail(of: CGSize(width: 120, height: 160), for: .cropBox)
+        // Small pictures of each page, made in the background from one copy of
+        // the PDF, a few at a time.
+        var start = 0
+        while start < count, !Task.isCancelled {
+            let range = start..<min(start + 8, count)
+            let images = await Task.detached(priority: .userInitiated) { () -> [Int: UIImage] in
+                guard let document = PDFDocument(url: url) else { return [:] }
+                var result: [Int: UIImage] = [:]
+                for index in range {
+                    autoreleasepool {
+                        if let page = document.page(at: index) {
+                            result[index] = page.thumbnail(of: CGSize(width: 120, height: 160), for: .cropBox)
+                        }
+                    }
+                }
+                return result
             }.value
-            if let image { thumbnails[index] = image }
+            thumbnails.merge(images) { _, new in new }
+            start = range.upperBound
         }
     }
 

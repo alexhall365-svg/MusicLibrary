@@ -134,7 +134,9 @@ extension Score {
         LibraryPaths.shared.scoreFileURL(storedFileName: storedFileName)
     }
 
-    var needsLabels: Bool { metadata.isMissingEssentials }
+    /// Checked on every sidebar redraw, so it reads the two fields directly rather
+    /// than building the whole metadata (which decodes a collection's contents).
+    var needsLabels: Bool { title.trimmed.isEmpty || composer.trimmed.isEmpty }
 
     var labelStatus: LabelStatus? {
         get { labelStatusRaw.flatMap(LabelStatus.init(rawValue:)) }

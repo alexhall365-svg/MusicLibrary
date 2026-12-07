@@ -6,7 +6,15 @@ final class ThumbnailCache: @unchecked Sendable {
     static let shared = ThumbnailCache()
 
     private let memory = NSCache<NSString, UIImage>()
-    private let queue = DispatchQueue(label: "ThumbnailCache", qos: .utility, attributes: .concurrent)
+    /// At most two thumbnails are made at once: scrolling a large library
+    /// otherwise starts dozens of PDF renders together.
+    private let queue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.name = "ThumbnailCache"
+        queue.maxConcurrentOperationCount = 2
+        queue.qualityOfService = .utility
+        return queue
+    }()
     private let paths = LibraryPaths.shared
 
     func cachedImage(for scoreID: UUID) -> UIImage? {
@@ -16,8 +24,8 @@ final class ThumbnailCache: @unchecked Sendable {
     func thumbnail(for scoreID: UUID, pdfURL: URL) async -> UIImage? {
         if let image = cachedImage(for: scoreID) { return image }
         return await withCheckedContinuation { continuation in
-            queue.async {
-                let image = self.loadOrRender(scoreID: scoreID, pdfURL: pdfURL)
+            queue.addOperation {
+                let image = autoreleasepool { self.loadOrRender(scoreID: scoreID, pdfURL: pdfURL) }
                 if let image {
                     self.memory.setObject(image, forKey: scoreID.uuidString as NSString)
                 }

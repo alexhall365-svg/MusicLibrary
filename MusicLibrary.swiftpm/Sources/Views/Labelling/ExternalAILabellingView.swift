@@ -190,12 +190,14 @@ struct ExternalAILabellingView: View {
             try? modelContext.save()
         }
         progressText = "Writing files…"
+        let titles = includeText ? await MetadataExporter.pdfTitles(for: list) : [:]
         do {
             var files = try MetadataExporter.writeFiles(
                 for: list,
                 includeText: includeText,
                 batchSize: includeText ? max(batchSize, 1) : nil,
-                fileStem: stem)
+                fileStem: stem,
+                pdfTitles: titles)
             // Pictures of the page tops for each book, one page at a time in the background.
             for index in files.indices {
                 guard let destination = files[index].pageImages, let source = files[index].source else { continue }
