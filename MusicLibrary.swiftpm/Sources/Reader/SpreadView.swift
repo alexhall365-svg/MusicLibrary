@@ -115,7 +115,11 @@ final class ZoomableSpreadView: UIView, UIScrollViewDelegate, UIPencilInteractio
         let pagesChanged = renderer !== self.renderer || state.pages != old?.pages || state.peekPage != old?.peekPage
         if pagesChanged {
             resetZoom()
-            if let old, state.animateTurns, !state.annotating {
+            // Animate only a turn to the next or previous page(s) of the same
+            // score: jumps (bookmarks, links, page picker, another score) cut.
+            if let old, state.animateTurns, !state.annotating, renderer === self.renderer,
+               Self.isAdjacent(old.pages + [old.peekPage].compactMap { $0 },
+                               state.pages + [state.peekPage].compactMap { $0 }) {
                 if old.peekPage != nil || state.peekPage != nil {
                     crossFade()
                 } else {
@@ -155,6 +159,13 @@ final class ZoomableSpreadView: UIView, UIScrollViewDelegate, UIPencilInteractio
     // MARK: Page-turn animation
 
     /// A quick page turn: the old page swings away from its spine, revealing the new one.
+    /// Whether two sets of shown pages touch or overlap, i.e. one turn apart.
+    static func isAdjacent(_ a: [Int], _ b: [Int]) -> Bool {
+        guard let aMin = a.min(), let aMax = a.max(),
+              let bMin = b.min(), let bMax = b.max() else { return false }
+        return bMin <= aMax + 1 && bMax >= aMin - 1
+    }
+
     private func animateTurn(forward: Bool) {
         guard window != nil, bounds.width > 0,
               let snapshot = container.snapshotView(afterScreenUpdates: false) else { return }
