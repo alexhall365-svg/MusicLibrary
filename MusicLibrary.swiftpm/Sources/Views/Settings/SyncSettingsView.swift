@@ -26,7 +26,7 @@ struct SyncSettingsView: View {
 
     @ViewBuilder private var content: some View {
         @Bindable var sync = sync
-        Group {
+        VStack(spacing: 0) {
             Form {
                 if sync.demoMode {
                     // Screenshots: the group section only (the simulator has no iCloud).
