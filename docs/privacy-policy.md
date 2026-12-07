@@ -18,6 +18,8 @@ Quire is designed to keep your music and information private.
 
 **Camera (optional):** If you switch on "Turn Pages with Head" in the reader, the front camera is used to see which way your face is turned, a few times a second, on your device only. Nothing is recorded, stored or sent anywhere, and the camera stops when you switch it off or close the score.
 
+**Problem reports:** To help fix freezes and crashes, the app keeps a short note of recent actions (such as "opened the reader" or "turned to page 5", never titles, names or your music) and any hang or crash reports from iOS, on your device only. They are sent only if you choose Share in Settings > Problem Reports.
+
 **Sharing:** Files leave your device only when you choose to share or export them (for example, to the Files app, AirDrop or another app). What happens to them then is governed by the service you share them with.
 
 **Purchases:** Purchases are handled by Apple. The developer receives no payment details.
