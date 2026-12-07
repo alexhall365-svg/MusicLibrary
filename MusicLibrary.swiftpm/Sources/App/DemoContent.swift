@@ -237,6 +237,29 @@ enum DemoContent {
             created.append(score)
         }
 
+        // Tests: `-demoCopies N` makes a library N times bigger, with many more
+        // composers, to check the app stays responsive with a large library.
+        let copies = UserDefaults.standard.integer(forKey: "demoCopies")
+        if copies > 1 {
+            for copy in 1..<copies {
+                for (index, piece) in pieces.enumerated() {
+                    let id = UUID()
+                    let storedName = "\(id.uuidString).pdf"
+                    let url = paths.scoreFileURL(storedFileName: storedName)
+                    guard (try? FileManager.default.copyItem(at: created[index].fileURL, to: url)) != nil else { continue }
+                    let composer = copy % 3 == 0 ? piece.composer : "Composer\(copy % 60), Test \(index % 4 == 0 ? "J." : "John")"
+                    let metadata = ScoreMetadata(
+                        title: "\(piece.title) \(copy + 1)", composer: composer, catalogueNumber: piece.catalogue,
+                        scoring: piece.scoring, key: piece.key, genre: piece.genre, tags: piece.tags)
+                    let score = Score(
+                        id: id, storedFileName: storedName, originalFileName: "\(piece.title) \(copy + 1).pdf",
+                        contentHash: UUID().uuidString, pageCount: piece.pages, metadata: metadata)
+                    score.dateAdded = Date().addingTimeInterval(Double(-(copy * pieces.count + index)) * 3_600)
+                    context.insert(score)
+                }
+            }
+        }
+
         let setlist = Setlist(name: "Evensong – Advent Sunday")
         context.insert(setlist)
         for (position, index) in [8, 6, 1, 10, 9].enumerated() {

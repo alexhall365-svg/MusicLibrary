@@ -19,6 +19,7 @@ struct BrowseView: View {
                 }
             }
         }
+        .accessibilityIdentifier("browseList")
         .overlay {
             if values.isEmpty {
                 ContentUnavailableView(

@@ -95,7 +95,31 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).tests
+  MusicLibraryUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: MusicLibraryUITests
+    dependencies:
+      - target: MusicLibrary
+    configFiles:
+      Debug: Config/App.xcconfig
+      Release: Config/App.xcconfig
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).uitests
+        TEST_TARGET_NAME: MusicLibrary
 schemes:
+  StressTests:
+    build:
+      targets:
+        MusicLibrary: all
+        MusicLibraryUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - MusicLibraryUITests
   MusicLibrary:
     build:
       targets:

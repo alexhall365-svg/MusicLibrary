@@ -1,0 +1,103 @@
+name: Stress Test
+
+# Drives the app quickly on an iPad simulator with a large demo library (UI
+# tests in MusicLibraryUITests) and fails if it stops responding. While the
+# tests run, the app's threads are sampled every few seconds, so if it hangs
+# the log shows exactly where the main thread was stuck.
+
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Test to run (blank for all), e.g. ResponsivenessUITests/testOpeningAndLeavingComposersQuickly"
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  stress:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Generate project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Pick an iPad simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available --json | python3 -c '
+          import json, re, sys
+          devices = json.load(sys.stdin)["devices"]
+          best = None
+          for runtime, items in devices.items():
+              m = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              if not m:
+                  continue
+              version = (int(m.group(1)), int(m.group(2)))
+              for d in items:
+                  if re.search(r"iPad Pro 13|iPad Pro \(12", d["name"]) and (best is None or version > best[0]):
+                      best = (version, d["udid"])
+          print(best[1] if best else "")
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Build for testing
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project MusicLibrary.xcodeproj -scheme StressTests \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/stress CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tail -40
+
+      - name: Run, sampling the app
+        run: |
+          mkdir -p samples
+          # Every 6 s, sample the app's threads for 1 s.
+          (
+            n=0
+            while true; do
+              PID=$(pgrep -x MusicLibrary | head -1)
+              if [ -n "$PID" ]; then
+                sample "$PID" 1 -file "samples/sample-$(printf %04d $n).txt" >/dev/null 2>&1 || true
+                n=$((n+1))
+              fi
+              sleep 5
+            done
+          ) &
+          SAMPLER=$!
+          ONLY=""
+          if [ -n "${{ inputs.test }}" ]; then ONLY="-only-testing:MusicLibraryUITests/${{ inputs.test }}"; fi
+          set +e
+          xcodebuild test-without-building \
+            -project MusicLibrary.xcodeproj -scheme StressTests \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/stress $ONLY 2>&1 | grep -E "Test Case|error|failed|passed|not idle|hang|Executed" | tail -80
+          STATUS=${PIPESTATUS[0]}
+          kill $SAMPLER 2>/dev/null
+          echo "Test status: $STATUS"
+          # The main thread in the last few samples: where it was when things went wrong.
+          for f in $(ls samples/sample-*.txt 2>/dev/null | tail -3); do
+            echo "=================== $f"
+            awk '/Call graph:/{on=1} on{print} /^ *[0-9]+ Thread_[0-9]+/{c++} c>1{exit}' "$f" | head -120
+          done
+          exit $STATUS
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stress-samples
+          path: samples
+          retention-days: 7
