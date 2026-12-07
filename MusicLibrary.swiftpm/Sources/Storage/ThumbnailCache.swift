@@ -5,7 +5,16 @@ import PDFKit
 final class ThumbnailCache: @unchecked Sendable {
     static let shared = ThumbnailCache()
 
-    private let memory = NSCache<NSString, UIImage>()
+    /// About a hundred thumbnails at most, so a large library doesn't fill memory.
+    private let memory: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.totalCostLimit = 96 * 1024 * 1024
+        return cache
+    }()
+
+    private static func cost(_ image: UIImage) -> Int {
+        Int(image.size.width * image.scale * image.size.height * image.scale * 4)
+    }
     /// At most two thumbnails are made at once: scrolling a large library
     /// otherwise starts dozens of PDF renders together.
     private let queue: OperationQueue = {
@@ -23,15 +32,33 @@ final class ThumbnailCache: @unchecked Sendable {
 
     func thumbnail(for scoreID: UUID, pdfURL: URL) async -> UIImage? {
         if let image = cachedImage(for: scoreID) { return image }
-        return await withCheckedContinuation { continuation in
-            queue.addOperation {
-                let image = autoreleasepool { self.loadOrRender(scoreID: scoreID, pdfURL: pdfURL) }
-                if let image {
-                    self.memory.setObject(image, forKey: scoreID.uuidString as NSString)
+        // If the score scrolls away or the page is left before its turn comes,
+        // the thumbnail isn't made (it's made next time it's shown).
+        let request = Request()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                queue.addOperation {
+                    guard !request.isCancelled else {
+                        continuation.resume(returning: nil)
+                        return
+                    }
+                    let image = autoreleasepool { self.loadOrRender(scoreID: scoreID, pdfURL: pdfURL) }
+                    if let image {
+                        self.memory.setObject(image, forKey: scoreID.uuidString as NSString, cost: Self.cost(image))
+                    }
+                    continuation.resume(returning: image)
                 }
-                continuation.resume(returning: image)
             }
+        } onCancel: {
+            request.cancel()
         }
+    }
+
+    private final class Request: @unchecked Sendable {
+        private let lock = NSLock()
+        private var cancelled = false
+        var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
+        func cancel() { lock.lock(); cancelled = true; lock.unlock() }
     }
 
     func remove(_ scoreID: UUID) {
