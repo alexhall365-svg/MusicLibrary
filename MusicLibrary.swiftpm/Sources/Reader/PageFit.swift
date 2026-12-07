@@ -35,11 +35,15 @@ enum ReaderSettings {
     static let pencilWritesKey = "reader.pencilAlwaysWrites"
     static let halfTurnsKey = "reader.halfPageTurns"
     static let appearanceKey = "reader.pageAppearance"
+    /// Wide (landscape) pages, e.g. piano duets, two to a screen one above the other
+    /// when the device is upright.
+    static let stackWidePagesKey = "reader.stackWidePages"
 
     static var animateTurns: Bool { flag(animateTurnsKey, default: true) }
     static var trimMargins: Bool { flag(trimMarginsKey, default: true) }
     static var pencilWrites: Bool { flag(pencilWritesKey, default: true) }
     static var halfTurns: Bool { flag(halfTurnsKey, default: false) }
+    static var stackWidePages: Bool { flag(stackWidePagesKey, default: true) }
     static var appearance: PageAppearance {
         PageAppearance(rawValue: UserDefaults.standard.string(forKey: appearanceKey) ?? "") ?? .normal
     }
@@ -51,7 +55,9 @@ enum ReaderSettings {
 
 /// Where a page goes on screen. Kept free of UIKit so it can be tested.
 enum PageFit {
-    enum Alignment { case center, leading, trailing }
+    /// Where the page sits in its space: two pages side by side meet in the middle
+    /// (`trailing`, `leading`); two stacked pages meet in the middle (`bottom`, `top`).
+    enum Alignment { case center, leading, trailing, top, bottom }
 
     /// Pages are never enlarged more than this beyond fitting the whole page, so a
     /// title page with a small block of text isn't blown up.
@@ -82,11 +88,16 @@ enum PageFit {
         let regionSize = CGSize(width: region.width * scale, height: region.height * scale)
         let x: CGFloat
         switch alignment {
-        case .center: x = (space.width - regionSize.width) / 2
+        case .center, .top, .bottom: x = (space.width - regionSize.width) / 2
         case .leading: x = 0
         case .trailing: x = space.width - regionSize.width
         }
-        let y = (space.height - regionSize.height) / 2
+        let y: CGFloat
+        switch alignment {
+        case .top: y = 0
+        case .bottom: y = space.height - regionSize.height
+        case .center, .leading, .trailing: y = (space.height - regionSize.height) / 2
+        }
         return CGRect(
             x: x - region.minX * scale, y: y - region.minY * scale,
             width: page.width * scale, height: page.height * scale)

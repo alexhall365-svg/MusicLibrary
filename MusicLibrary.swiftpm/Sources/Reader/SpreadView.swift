@@ -17,6 +17,8 @@ struct SpreadState: Equatable {
     var appearance: PageAppearance
     var animateTurns: Bool
     var turnedForward: Bool
+    /// Two pages one above the other rather than side by side.
+    var stacked = false
 }
 
 /// Shows one page, or two side by side, with pinch-to-zoom, and reports page
@@ -319,6 +321,7 @@ final class SpreadContainerView: UIView {
     private var renderer: PageRenderer?
     private var pages: [Int] = []
     private var trimMargins = false
+    private var stacked = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -351,7 +354,9 @@ final class SpreadContainerView: UIView {
         let peeking = state.peekPage != nil && pages.count == 1
         for (index, (view, page)) in zip(pageViews, pages).enumerated() {
             view.annotationController = controller
-            if pages.count == 2 {
+            if pages.count == 2 && state.stacked {
+                view.alignment = index == 0 ? .bottom : .top
+            } else if pages.count == 2 {
                 view.alignment = index == 0 ? .trailing : .leading
             } else {
                 view.alignment = .center
@@ -369,10 +374,12 @@ final class SpreadContainerView: UIView {
         configurePeek(state: state, peeking: peeking, renderer: renderer, controller: controller)
 
         let changed = renderer !== self.renderer || pages != self.pages || state.trimMargins != trimMargins
+            || state.stacked != stacked
         renderer.setVisiblePages(pages + (state.peekPage.map { [$0] } ?? []))
         self.renderer = renderer
         self.pages = pages
         self.trimMargins = state.trimMargins
+        self.stacked = state.stacked
         setNeedsLayout()
         if changed { prefetchNeighbours() }
     }
@@ -421,10 +428,12 @@ final class SpreadContainerView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let count = max(pageViews.count, 1)
-        let width = bounds.width / CGFloat(count)
+        let count = CGFloat(max(pageViews.count, 1))
         for (index, view) in pageViews.enumerated() {
-            view.frame = CGRect(x: CGFloat(index) * width, y: 0, width: width, height: bounds.height)
+            let i = CGFloat(index)
+            view.frame = stacked
+                ? CGRect(x: 0, y: i * bounds.height / count, width: bounds.width, height: bounds.height / count)
+                : CGRect(x: i * bounds.width / count, y: 0, width: bounds.width / count, height: bounds.height)
         }
         peekView?.frame = bounds
         divider.frame = CGRect(x: 0, y: (bounds.height / 2).rounded() - 1, width: bounds.width, height: 2)
@@ -438,11 +447,13 @@ final class SpreadContainerView: UIView {
     private func prefetchNeighbours() {
         guard let renderer, let first = pages.first, bounds.width > 0, bounds.height > 0 else { return }
         let perSpread = max(pages.count, 1)
-        let key = "\(ObjectIdentifier(renderer).hashValue)-\(first)-\(perSpread)-\(bounds.size)-\(trimMargins)"
+        let key = "\(ObjectIdentifier(renderer).hashValue)-\(first)-\(perSpread)-\(bounds.size)-\(trimMargins)-\(stacked)"
         guard key != lastPrefetchKey else { return }
         lastPrefetchKey = key
 
-        let slot = CGSize(width: bounds.width / CGFloat(perSpread), height: bounds.height)
+        let slot = stacked
+            ? CGSize(width: bounds.width, height: bounds.height / CGFloat(perSpread))
+            : CGSize(width: bounds.width / CGFloat(perSpread), height: bounds.height)
         let scale = traitCollection.displayScale
         let ahead = Array((first + perSpread)..<(first + perSpread * (PageRenderer.spreadsAhead + 1)))
         let behind = Array(max(0, first - perSpread)..<first)

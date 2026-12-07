@@ -31,7 +31,8 @@ struct ReaderView: View {
                     trimMargins: session.trimMargins,
                     appearance: session.appearance,
                     animateTurns: session.animateTurns,
-                    turnedForward: session.turnedForward),
+                    turnedForward: session.turnedForward,
+                    stacked: session.isStacking),
                 controller: annotation,
                 toolKey: annotation.configurationKey,
                 pageDescription: "Page \(session.pageLabel)",
@@ -326,10 +327,10 @@ private struct ReaderChrome: View {
 
             if session.canShowTwoPages {
                 Button { session.toggleTwoUp() } label: {
-                    Image(systemName: session.twoUpEnabled ? "book.pages.fill" : "book.pages")
+                    Image(systemName: twoPageIcon)
                         .frame(width: 36, height: 36)
                 }
-                .accessibilityLabel(session.twoUpEnabled ? "Show one page" : "Show two pages")
+                .accessibilityLabel(session.showsTwoPages ? "Show one page" : "Show two pages")
             }
 
             pageOptionsMenu
@@ -366,6 +367,11 @@ private struct ReaderChrome: View {
         .background(.regularMaterial)
     }
 
+    private var twoPageIcon: String {
+        if session.isLandscape { return session.showsTwoPages ? "book.pages.fill" : "book.pages" }
+        return session.showsTwoPages ? "rectangle.split.1x2.fill" : "rectangle.split.1x2"
+    }
+
     /// Page colour and how pages turn and fit, kept in one menu.
     private var pageOptionsMenu: some View {
         Menu {
@@ -388,6 +394,15 @@ private struct ReaderChrome: View {
                     editingPages = true
                 } label: {
                     Label("Edit Pages…", systemImage: "doc.on.doc")
+                }
+            }
+
+            if session.pagesPerSpread == 2 {
+                Button {
+                    session.shiftPairs()
+                } label: {
+                    Label(session.pairOffset == 0 ? "Shift Pairs by One Page" : "Undo Page Shift",
+                          systemImage: "arrow.left.arrow.right.square")
                 }
             }
 

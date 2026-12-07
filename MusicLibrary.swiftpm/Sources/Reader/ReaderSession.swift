@@ -15,6 +15,13 @@ final class ReaderSession {
     /// Two pages only fit side by side on wide screens (iPad, not iPhone).
     private(set) var hasRoomForTwoPages = true
     private(set) var twoUpEnabled: Bool
+    /// Upright device, wide pages: two pages one above the other.
+    private(set) var stackEnabled: Bool
+    /// Whether most of this score's pages are wider than tall (e.g. duets).
+    private(set) var hasWidePages = false
+    /// 1 when pairs are shifted by a page (the first page shows alone, then 2–3,
+    /// 4–5…), so the pages you want are together. Remembered per score.
+    private(set) var pairOffset = 0
 
     var isAnnotating = false
     var isPerformanceMode = false
@@ -43,6 +50,7 @@ final class ReaderSession {
     var headGestures = false
 
     private static let twoUpKey = "reader.twoUpInLandscape"
+    private static func pairOffsetKey(_ score: Score) -> String { "reader.pairOffset.\(score.id.uuidString)" }
 
     init(scores: [Score], startIndex: Int, pageRanges: [Range<Int>?] = [], startPage: Int? = nil) {
         precondition(!scores.isEmpty, "The reader needs at least one score")
@@ -53,6 +61,7 @@ final class ReaderSession {
         let score = scores[index]
         self.renderer = PageRenderer(scoreID: score.id, url: score.fileURL)
         self.twoUpEnabled = UserDefaults.standard.object(forKey: Self.twoUpKey) as? Bool ?? true
+        self.stackEnabled = ReaderSettings.stackWidePages
         // A setlist always starts each piece at the top; a single score resumes.
         self.pageIndex = scores.count > 1 ? 0 : min(score.lastPageIndex, max(renderer.pageCount - 1, 0))
         if let range = pageRanges.indices.contains(index) ? pageRanges[index] : nil {
@@ -61,6 +70,7 @@ final class ReaderSession {
             self.pageIndex = startPage
         }
         score.lastOpened = Date()
+        loadPairing()
         normalize()
     }
 
@@ -71,12 +81,26 @@ final class ReaderSession {
     var isSetlist: Bool { scores.count > 1 }
     var hasNextScore: Bool { scoreIndex < scores.count - 1 }
     var hasPreviousScore: Bool { scoreIndex > 0 }
-    var pagesPerSpread: Int { twoUpEnabled && isLandscape && hasRoomForTwoPages ? 2 : 1 }
-    var canShowTwoPages: Bool { isLandscape && hasRoomForTwoPages }
+    var pagesPerSpread: Int {
+        if isLandscape { return twoUpEnabled && hasRoomForTwoPages ? 2 : 1 }
+        return isStacking ? 2 : 1
+    }
+    /// The two-page button: side by side in landscape (iPad), stacked when
+    /// upright with wide pages.
+    var canShowTwoPages: Bool { isLandscape ? hasRoomForTwoPages : hasWidePages }
+    var showsTwoPages: Bool { isLandscape ? twoUpEnabled : stackEnabled }
+    /// Two pages one above the other.
+    var isStacking: Bool { !isLandscape && hasWidePages && stackEnabled }
+
+    /// Pages in the spread starting at `page`: with shifted pairs the first
+    /// page shows alone.
+    private func spreadSize(at page: Int) -> Int {
+        pagesPerSpread == 2 && page < pairOffset ? 1 : pagesPerSpread
+    }
 
     var visiblePages: [Int] {
         guard pageCount > 0 else { return [] }
-        return Array(pageIndex..<min(pageIndex + pagesPerSpread, pageCount))
+        return Array(pageIndex..<min(pageIndex + spreadSize(at: pageIndex), pageCount))
     }
 
     /// The next page, while half of it is showing (half-page turns).
@@ -103,7 +127,7 @@ final class ReaderSession {
         currentScore.contents.filter { $0.page > 0 && $0.pageIndex <= pageIndex }.max { $0.page < $1.page }
     }
 
-    var canGoForward: Bool { pageIndex + pagesPerSpread < currentRange.upperBound || hasNextScore }
+    var canGoForward: Bool { pageIndex + spreadSize(at: pageIndex) < currentRange.upperBound || hasNextScore }
     var canGoBack: Bool { pageIndex > currentRange.lowerBound || hasPreviousScore }
 
     var pageLabel: String {
@@ -126,9 +150,33 @@ final class ReaderSession {
 
     func toggleTwoUp() {
         isPeeking = false
-        twoUpEnabled.toggle()
-        UserDefaults.standard.set(twoUpEnabled, forKey: Self.twoUpKey)
+        if isLandscape {
+            twoUpEnabled.toggle()
+            UserDefaults.standard.set(twoUpEnabled, forKey: Self.twoUpKey)
+        } else {
+            stackEnabled.toggle()
+            UserDefaults.standard.set(stackEnabled, forKey: ReaderSettings.stackWidePagesKey)
+        }
         normalize()
+    }
+
+    /// Shifts which pages are paired by one (1–2, 3–4 ↔ 1, 2–3, 4–5), in both
+    /// orientations, for this score.
+    func shiftPairs() {
+        isPeeking = false
+        pairOffset = pairOffset == 0 ? 1 : 0
+        UserDefaults.standard.set(pairOffset, forKey: Self.pairOffsetKey(currentScore))
+        normalize()
+    }
+
+    private func loadPairing() {
+        pairOffset = UserDefaults.standard.integer(forKey: Self.pairOffsetKey(currentScore)) == 1 ? 1 : 0
+        let sample = Array(currentRange.prefix(5))
+        let wide = sample.filter { page in
+            let size = renderer.pageSize(page)
+            return size.width > size.height
+        }.count
+        hasWidePages = !sample.isEmpty && wide * 2 > sample.count
     }
 
     func nextPage() {
@@ -143,7 +191,7 @@ final class ReaderSession {
             isPeeking = true
             return
         }
-        let next = pageIndex + pagesPerSpread
+        let next = pageIndex + spreadSize(at: pageIndex)
         if next < currentRange.upperBound {
             pageIndex = next
             saveProgress()
@@ -192,6 +240,7 @@ final class ReaderSession {
         isPeeking = false
         renderer = PageRenderer(scoreID: score.id, url: score.fileURL)
         pageIndex = page
+        loadPairing()
         normalize()
         saveProgress()
     }
@@ -208,14 +257,25 @@ final class ReaderSession {
         renderer = PageRenderer(scoreID: score.id, url: score.fileURL)
         score.lastOpened = Date()
         pageIndex = atEnd ? max(currentRange.upperBound - 1, 0) : currentRange.lowerBound
+        loadPairing()
         normalize()
     }
 
-    /// In two-up mode spreads start on even pages (1–2, 3–4, …).
+    /// With two pages showing, spreads start on even pages (1–2, 3–4, …), or
+    /// with shifted pairs on odd ones after the first page (1, 2–3, 4–5, …).
     private func normalize() {
         pageIndex = min(max(pageIndex, 0), max(pageCount - 1, 0))
         if pagesPerSpread == 2 {
-            pageIndex -= pageIndex % 2
+            pageIndex = PagePairing.spreadStart(of: pageIndex, offset: pairOffset)
         }
+    }
+}
+
+/// Which pages go together when two show at once.
+enum PagePairing {
+    /// The first page of the spread holding `page`.
+    static func spreadStart(of page: Int, offset: Int) -> Int {
+        guard page >= offset else { return 0 }
+        return page - (page - offset) % 2
     }
 }
