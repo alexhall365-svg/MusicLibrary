@@ -320,6 +320,13 @@ final class CloudSync {
                 library: annotationLibrary(for: libraries[page.scoreID] ?? nil),
                 fingerprint: fingerprint))
         }
+        for file in annotations.allExtraFiles() {
+            guard let fingerprint = SyncFingerprint.ofFile(at: file.url) else { continue }
+            result.append(LocalRecordState(
+                recordName: SyncRecordName.annotationFile(scoreID: file.scoreID, name: file.name),
+                library: annotationLibrary(for: libraries[file.scoreID] ?? nil),
+                fingerprint: fingerprint))
+        }
         return result
     }
 
@@ -516,6 +523,9 @@ final class CloudSync {
         for page in AnnotationStore().allPages() {
             total += Self.size(of: page.url)
         }
+        for file in AnnotationStore().allExtraFiles() {
+            total += Self.size(of: file.url)
+        }
         return total
     }
 
@@ -698,6 +708,22 @@ extension CloudSync {
             record["drawing"] = CKAsset(fileURL: snapshot)
             inFlight[name] = fingerprint
             return record
+
+        case .annotationFile(let scoreID, let file):
+            let scoreLibrary = Self.fetchScore(scoreID, context: context)?.cloudLibrary
+            guard library == Self.annotationLibrary(for: scoreLibrary) else { return nil }
+            let url = AnnotationStore().extraFileURL(scoreID: scoreID, name: file)
+            guard let fingerprint = SyncFingerprint.ofFile(at: url) else { return nil }
+            let snapshot = FileManager.default.temporaryDirectory
+                .appendingPathComponent("upload-\(name).drawing")
+            try? FileManager.default.removeItem(at: snapshot)
+            guard (try? FileManager.default.copyItem(at: url, to: snapshot)) != nil else { return nil }
+            let record = base(SyncRecordName.annotationType)
+            record["scoreID"] = scoreID.uuidString
+            record["page"] = AnnotationStore.page(ofExtraFile: file) ?? AnnotationStore.allPages
+            record["drawing"] = CKAsset(fileURL: snapshot)
+            inFlight[name] = fingerprint
+            return record
         }
     }
 
@@ -724,9 +750,12 @@ extension CloudSync {
             let fingerprint = inFlight.removeValue(forKey: name) ?? ledger.entries[name]?.fingerprint ?? ""
             ledger.entries[name] = SyncLedger.Entry(
                 library: library, fingerprint: fingerprint, systemFields: RecordArchive.systemFields(of: record))
-            if case .annotation = SyncRecordName.parse(name) {
+            switch SyncRecordName.parse(name) {
+            case .annotation, .annotationFile:
                 try? FileManager.default.removeItem(
                     at: FileManager.default.temporaryDirectory.appendingPathComponent("upload-\(name).drawing"))
+            default:
+                break
             }
         }
 

@@ -29,6 +29,7 @@ extension CloudSync {
             case .score(let id): applyScore(record, id: id, library: library, context: context)
             case .setlist(let id): applySetlist(record, id: id, library: library, context: context)
             case .annotation(let scoreID, let page): applyAnnotation(record, scoreID: scoreID, page: page, library: library)
+            case .annotationFile(let scoreID, let file): applyAnnotationFile(record, scoreID: scoreID, name: file, library: library)
             case nil: break
             }
         }
@@ -62,6 +63,9 @@ extension CloudSync {
                 } else {
                     AnnotationStore().removeFile(scoreID: scoreID, page: page)
                 }
+            case .annotationFile(let scoreID, let file):
+                ledger.entries.removeValue(forKey: key)
+                AnnotationStore().removeExtraFile(scoreID: scoreID, name: file, director: CloudLibrary.isJoined(library))
             case nil:
                 break
             }
@@ -105,7 +109,10 @@ extension CloudSync {
         if needsCopy {
             guard let asset = record["file"] as? CKAsset, let source = asset.fileURL,
                   Self.copyReplacing(source, to: destination) else { return }
+            // The PDF changed (e.g. pages edited on another device): drop saved pictures of the old pages.
             ThumbnailCache.shared.remove(id)
+            PageImageStore.shared.remove(scoreID: id)
+            PageRenderer.forgetMargins(scoreID: id)
         }
         ledger.entries[name] = SyncLedger.Entry(
             library: library, fingerprint: hash, systemFields: RecordArchive.systemFields(of: record))
@@ -293,14 +300,30 @@ extension CloudSync {
         AnnotationStore.postRemoteChange(scoreID: scoreID, page: page)
     }
 
+    /// Stamps, text and layers: the same as drawings, as a file beside them.
+    private func applyAnnotationFile(_ record: CKRecord, scoreID: UUID, name: String, library: String?) {
+        guard let asset = record["drawing"] as? CKAsset, let source = asset.fileURL else { return }
+        let store = AnnotationStore()
+        let destination = store.extraFileURL(scoreID: scoreID, name: name, director: CloudLibrary.isJoined(library))
+        guard Self.copyReplacing(source, to: destination) else { return }
+        ledger.entries[Self.ledgerKey(recordName: record.recordID.recordName, library: library)] = SyncLedger.Entry(
+            library: library,
+            fingerprint: SyncFingerprint.ofFile(at: destination) ?? "",
+            systemFields: RecordArchive.systemFields(of: record))
+        AnnotationStore.postRemoteChange(scoreID: scoreID, page: AnnotationStore.page(ofExtraFile: name) ?? AnnotationStore.allPages)
+    }
+
     // MARK: - Helpers
 
     /// The ledger key for a record. The director's markings in a group you
     /// joined use the same record names as your own private annotations on
     /// that score, so they're kept under a separate key.
     static func ledgerKey(recordName: String, library: String?) -> String {
-        if CloudLibrary.isJoined(library), case .annotation = SyncRecordName.parse(recordName) {
-            return "director/" + recordName
+        if CloudLibrary.isJoined(library) {
+            switch SyncRecordName.parse(recordName) {
+            case .annotation, .annotationFile: return "director/" + recordName
+            default: break
+            }
         }
         return recordName
     }

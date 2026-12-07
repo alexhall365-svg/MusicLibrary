@@ -121,21 +121,66 @@ enum ScoreExporter {
 
                         // Markings, in page coordinates: the director's under yours,
                         // as in the reader.
+                        // Only layers that are showing are included.
                         var drawings: [PKDrawing] = []
+                        var marks: [PageMark] = []
                         if options.directorMarkings {
-                            drawings.append(store.loadDirectorDrawing(scoreID: item.id, page: index))
+                            let layers = visibleLayers(store, item.id, index, director: true)
+                            drawings += layers.drawings
+                            marks += layers.marks
                         }
                         if options.myMarkings {
-                            drawings.append(store.loadDrawing(scoreID: item.id, page: index))
+                            let layers = visibleLayers(store, item.id, index, director: false)
+                            drawings += layers.drawings
+                            marks += layers.marks
                         }
                         for drawing in drawings where !drawing.strokes.isEmpty {
                             image(of: drawing, in: bounds).draw(in: bounds)
                         }
+                        for mark in marks { draw(mark) }
                         pageDone()
                     }
                 }
             }
         }
+    }
+
+    /// The strokes and stamps/text of every layer that isn't hidden.
+    private static func visibleLayers(
+        _ store: AnnotationStore, _ scoreID: UUID, _ page: Int, director: Bool
+    ) -> (drawings: [PKDrawing], marks: [PageMark]) {
+        let hidden = store.loadExtras(scoreID: scoreID, director: director).hiddenLayerIDs
+        let pageMarks = store.loadMarks(scoreID: scoreID, page: page, director: director)
+        var drawings: [PKDrawing] = []
+        if !hidden.contains(AnnotationLayer.mainID) {
+            drawings.append(director
+                ? store.loadDirectorDrawing(scoreID: scoreID, page: page)
+                : store.loadDrawing(scoreID: scoreID, page: page))
+        }
+        for id in pageMarks.layerDrawings.keys.sorted() where !hidden.contains(id) {
+            if let data = pageMarks.layerDrawings[id], let drawing = try? PKDrawing(data: data) { drawings.append(drawing) }
+        }
+        return (drawings, pageMarks.items.filter { !hidden.contains($0.layer) })
+    }
+
+    /// A stamp or text, as in the reader, in page coordinates.
+    private static func draw(_ mark: PageMark) {
+        let font: UIFont
+        if mark.kind == .stamp && MusicStamps.isDynamic(mark.text) {
+            font = UIFont(name: "TimesNewRomanPS-BoldItalicMT", size: mark.size) ?? .italicSystemFont(ofSize: mark.size)
+        } else {
+            font = .systemFont(ofSize: mark.size, weight: mark.kind == .stamp ? .semibold : .medium)
+        }
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .center
+        let text = NSAttributedString(string: mark.text, attributes: [
+            .font: font,
+            .foregroundColor: (InkColor(rawValue: mark.color) ?? .black).uiColor,
+            .paragraphStyle: paragraph,
+        ])
+        let size = text.boundingRect(with: CGSize(width: 400, height: 400), options: [.usesLineFragmentOrigin], context: nil).size
+        text.draw(in: CGRect(x: mark.x - size.width / 2 - 2, y: mark.y - size.height / 2 - 1,
+                             width: size.width + 4, height: size.height + 2))
     }
 
     /// Ink is drawn in light mode so colours match the page, not dark mode.
@@ -153,13 +198,13 @@ enum ScoreExporter {
         let fileManager = FileManager.default
         if options.myMarkings,
            ((try? fileManager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
-            .contains(where: { $0.pathExtension == "drawing" }) {
+            .contains(where: { ["drawing", "marks"].contains($0.pathExtension) }) {
             return true
         }
         if options.directorMarkings,
            ((try? fileManager.contentsOfDirectory(
                 at: folder.appendingPathComponent("director", isDirectory: true), includingPropertiesForKeys: nil)) ?? [])
-            .contains(where: { $0.pathExtension == "drawing" }) {
+            .contains(where: { ["drawing", "marks"].contains($0.pathExtension) }) {
             return true
         }
         return false

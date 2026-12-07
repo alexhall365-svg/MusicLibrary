@@ -70,7 +70,7 @@ enum LibraryMaintenance {
             let source = paths.annotationsDirectory(for: mine.id)
             let destination = paths.annotationsDirectory(for: group.id)
             let files = (try? fileManager.contentsOfDirectory(at: source, includingPropertiesForKeys: nil)) ?? []
-            for file in files where file.pathExtension == "drawing" {
+            for file in files where ["drawing", "marks"].contains(file.pathExtension) || file.lastPathComponent == AnnotationStore.extrasFileName {
                 let target = destination.appendingPathComponent(file.lastPathComponent)
                 if !fileManager.fileExists(atPath: target.path) {
                     try? fileManager.createDirectory(at: destination, withIntermediateDirectories: true)

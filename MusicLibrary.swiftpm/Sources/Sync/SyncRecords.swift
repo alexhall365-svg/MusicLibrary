@@ -56,12 +56,16 @@ enum SyncRecordName {
     static func scoreFile(_ id: UUID) -> String { "file-\(id.uuidString)" }
     static func setlist(_ id: UUID) -> String { "list-\(id.uuidString)" }
     static func annotation(scoreID: UUID, page: Int) -> String { "ann-\(scoreID.uuidString)-p\(page)" }
+    /// Stamps, text and layers: `page-<n>.marks` and `score.extras` files, stored
+    /// as AnnotationPage records too (no schema change; older versions skip them).
+    static func annotationFile(scoreID: UUID, name: String) -> String { "anf-\(scoreID.uuidString)-\(name)" }
 
     enum Parsed: Equatable {
         case score(UUID)
         case scoreFile(UUID)
         case setlist(UUID)
         case annotation(scoreID: UUID, page: Int)
+        case annotationFile(scoreID: UUID, name: String)
     }
 
     static func parse(_ name: String) -> Parsed? {
@@ -73,6 +77,14 @@ enum SyncRecordName {
         }
         if name.hasPrefix("list-"), let id = UUID(uuidString: String(name.dropFirst(5))) {
             return .setlist(id)
+        }
+        if name.hasPrefix("anf-") {
+            let rest = name.dropFirst(4)
+            guard rest.count > 37, let id = UUID(uuidString: String(rest.prefix(36))),
+                  rest.dropFirst(36).first == "-" else { return nil }
+            let file = String(rest.dropFirst(37))
+            guard AnnotationStore.isExtraFileName(file) else { return nil }
+            return .annotationFile(scoreID: id, name: file)
         }
         if name.hasPrefix("ann-") {
             let rest = name.dropFirst(4)

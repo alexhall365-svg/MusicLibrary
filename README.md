@@ -10,8 +10,9 @@ This repository contains the source code of the Quire app, published for referen
 - **Library:** import PDFs from Files, other apps, drag and drop, or whole folders. Duplicate files are detected automatically. Search, sort and browse by composer, genre, category and tag.
 - **Automatic details:** titles, composers, arrangers, catalogue numbers, categories (choir, organ, solo voice…), voicing, keys and genres are filled in with Apple Intelligence, on the device, helped by staff labels, the PDF's built-in title and a built-in list of composers and works. Every suggestion can be reviewed.
 - **Collections:** a carol book or service booklet stays one PDF with a contents list. Each piece inside can be found by searching or under its composer, opened directly and added to setlists on its own.
-- **Reader:** tap or swipe page turns, two pages side by side in landscape, a page scrubber, a performance mode and resume where you left off.
-- **Annotation:** pen, highlighter and eraser for Apple Pencil or finger, stored separately from the original PDF.
+- **Reader:** pages fill the screen (white margins trimmed), a quick page-turn animation, tap, swipe, keyboard or Bluetooth pedal page turns, optional half-page turns and head-turn page turns, two pages side by side in landscape, Normal, Warm, Dim and Night page colours, bookmarks, jump links for repeats and codas, a page scrubber, a performance mode and resume where you left off.
+- **Annotation:** on iPad, pick up Apple Pencil and write straight away; pens, pencil, highlighter, eraser, lasso and ruler, music stamps (dynamics, fermatas, breath marks, bowings and more), text, and layers that can be shown or hidden. Pencil double-tap or squeeze switches to the eraser. Markings are stored separately from the original PDF.
+- **Page editing:** reorder, delete, turn and crop pages; markings, bookmarks and setlists follow their pages.
 - **Setlists:** ordered lists for services and concerts, played straight through.
 - **Share and print:** share a score, a folder or a setlist as PDFs (one combined file or one per score), with or without markings, through AirDrop, Mail, Files or Print.
 - **iCloud sync:** the library, setlists and annotations stay in step across a person's devices, stored in their own iCloud and available offline.

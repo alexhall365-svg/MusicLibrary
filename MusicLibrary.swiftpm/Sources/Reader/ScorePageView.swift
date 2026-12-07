@@ -42,6 +42,17 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
     /// annotations, and never editable here.
     private let directorView = PKCanvasView()
     private var directorDrawing = PKDrawing()
+    /// Your other visible layers, shown under the one you're drawing on.
+    private let layersView = PKCanvasView()
+    /// Stamps and text.
+    private let marksView = MarksOverlayView()
+    /// Stamps, text and extra layers' strokes on this page.
+    private var marks = PageMarks()
+    private var directorMarks = PageMarks()
+    private var activeLayer = AnnotationLayer.mainID
+    private var hiddenLayers: Set<String> = []
+    private var mainChanged = false
+    private var marksChanged = false
     private var remoteObserver: NSObjectProtocol?
     private let store = AnnotationStore()
 
@@ -83,8 +94,20 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
         directorView.contentInsetAdjustmentBehavior = .never
         directorView.overrideUserInterfaceStyle = .light
         directorView.accessibilityElementsHidden = true
+        layersView.backgroundColor = .clear
+        layersView.isOpaque = false
+        layersView.isScrollEnabled = false
+        layersView.isUserInteractionEnabled = false
+        layersView.contentInsetAdjustmentBehavior = .never
+        layersView.overrideUserInterfaceStyle = .light
+        layersView.accessibilityElementsHidden = true
         addSubview(directorView)
+        addSubview(layersView)
         addSubview(canvasView)
+        addSubview(marksView)
+        marksView.onTapEmpty = { [weak self] point in self?.placeMark(at: point) }
+        marksView.onTapItem = { [weak self] id in self?.tappedMark(id) }
+        marksView.onMoveItem = { [weak self] id, point in self?.moveMark(id, to: point) }
 
         // Annotations that arrive from iCloud while the page is open.
         remoteObserver = NotificationCenter.default.addObserver(
@@ -94,7 +117,7 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
             let page = note.userInfo?["page"] as? Int
             MainActor.assumeIsolated {
                 guard let self, let renderer = self.renderer, scoreID == renderer.scoreID,
-                      page == self.pageIndex else { return }
+                      page == self.pageIndex || page == AnnotationStore.allPages else { return }
                 self.reloadFromDisk()
             }
         }
@@ -120,8 +143,10 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
         pageImage = nil
         requestedImageKey = nil
         pageDrawing = store.loadDrawing(scoreID: renderer.scoreID, page: pageIndex)
-        directorDrawing = AnnotationStore.showsDirectorMarkings
-            ? store.loadDirectorDrawing(scoreID: renderer.scoreID, page: pageIndex) : PKDrawing()
+        marks = store.loadMarks(scoreID: renderer.scoreID, page: pageIndex)
+        loadDirectorMarkings()
+        mainChanged = false
+        marksChanged = false
         displayScale = 0
         canvasView.undoManager?.removeAllActions()
         accessibilityLabel = "Page \(pageIndex + 1) of \(renderer.pageCount)"
@@ -130,8 +155,11 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
 
     /// `annotating`: the pencil button is on. `pencilWrites`: Apple Pencil draws
     /// straight away even when it isn't (fingers still turn pages).
-    func setAnnotating(_ annotating: Bool, pencilWrites: Bool = false, tool: PKTool, fingerDrawing: Bool) {
-        canvasView.isUserInteractionEnabled = (annotating || pencilWrites) && band == .full
+    func setAnnotating(_ annotating: Bool, pencilWrites: Bool = false, tool: PKTool, fingerDrawing: Bool,
+                       marksMode: MarksOverlayView.Mode = .none, ruler: Bool = false) {
+        canvasView.isUserInteractionEnabled = (annotating || pencilWrites) && band == .full && marksMode != .place
+        marksView.mode = band == .full ? marksMode : .none
+        canvasView.isRulerActive = ruler && annotating
         canvasView.tool = tool
         if annotating {
             canvasView.drawingPolicy = fingerDrawing ? .anyInput : .default
@@ -156,7 +184,9 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
             in: bounds.size, alignment: alignment)
         imageView.frame = rect
         directorView.frame = rect
+        layersView.frame = rect
         canvasView.frame = rect
+        marksView.frame = rect
         // When trimming, the whole space is page-coloured, so it reads as one page.
         backgroundColor = trims ? pageColor : .clear
         tintView.frame = trims ? bounds : rect
@@ -198,7 +228,9 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
         let inkStyle: UIUserInterfaceStyle = appearance == .night ? .dark : .light
         canvasView.overrideUserInterfaceStyle = inkStyle
         directorView.overrideUserInterfaceStyle = inkStyle
+        layersView.overrideUserInterfaceStyle = inkStyle
         showPageImage()
+        applyDrawing()
         setNeedsLayout()
     }
 
@@ -263,23 +295,74 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
 
     // MARK: Drawing
 
+    /// Which layer you draw on, and which are hidden.
+    func setLayers(active: String, hidden: Set<String>) {
+        guard active != activeLayer || hidden != hiddenLayers else { return }
+        flushSave()
+        activeLayer = active
+        hiddenLayers = hidden
+        applyDrawing()
+    }
+
+    private static func drawing(_ data: Data?) -> PKDrawing {
+        data.flatMap { try? PKDrawing(data: $0) } ?? PKDrawing()
+    }
+
+    /// The strokes of the layer you're drawing on, in page points.
+    private var activeDrawing: PKDrawing {
+        activeLayer == AnnotationLayer.mainID ? pageDrawing : Self.drawing(marks.layerDrawings[activeLayer])
+    }
+
+    /// Your other visible layers, merged.
+    private var otherLayersDrawing: PKDrawing {
+        var result = PKDrawing()
+        if activeLayer != AnnotationLayer.mainID && !hiddenLayers.contains(AnnotationLayer.mainID) {
+            result.append(pageDrawing)
+        }
+        for id in marks.layerDrawings.keys.sorted() where id != activeLayer && !hiddenLayers.contains(id) {
+            result.append(Self.drawing(marks.layerDrawings[id]))
+        }
+        return result
+    }
+
+    private func loadDirectorMarkings() {
+        guard let renderer, AnnotationStore.showsDirectorMarkings else {
+            directorDrawing = PKDrawing()
+            directorMarks = PageMarks()
+            return
+        }
+        let hidden = store.loadExtras(scoreID: renderer.scoreID, director: true).hiddenLayerIDs
+        var drawing = hidden.contains(AnnotationLayer.mainID)
+            ? PKDrawing() : store.loadDirectorDrawing(scoreID: renderer.scoreID, page: pageIndex)
+        var directorPage = store.loadMarks(scoreID: renderer.scoreID, page: pageIndex, director: true)
+        for (id, data) in directorPage.layerDrawings where !hidden.contains(id) {
+            drawing.append(Self.drawing(data))
+        }
+        directorPage.items.removeAll { hidden.contains($0.layer) }
+        directorDrawing = drawing
+        directorMarks = directorPage
+    }
+
     private func applyDrawing() {
         guard displayScale > 0 else { return }
         isApplyingDrawing = true
         let scale = CGAffineTransform(scaleX: displayScale, y: displayScale)
-        canvasView.drawing = pageDrawing.transformed(using: scale)
+        canvasView.drawing = activeDrawing.transformed(using: scale)
+        layersView.drawing = otherLayersDrawing.transformed(using: scale)
         directorView.drawing = directorDrawing.transformed(using: scale)
         isApplyingDrawing = false
+        let visible = marks.items.filter { $0.layer == activeLayer || !hiddenLayers.contains($0.layer) }
+        marksView.show(items: visible, fixed: directorMarks.items, scale: displayScale, night: appearance == .night)
     }
 
     /// Picks up annotations synced from another device or the group director,
     /// unless you're in the middle of drawing on this page.
     private func reloadFromDisk() {
         guard let renderer, pageIndex >= 0 else { return }
-        directorDrawing = AnnotationStore.showsDirectorMarkings
-            ? store.loadDirectorDrawing(scoreID: renderer.scoreID, page: pageIndex) : PKDrawing()
+        loadDirectorMarkings()
         if saveWorkItem == nil {
             pageDrawing = store.loadDrawing(scoreID: renderer.scoreID, page: pageIndex)
+            marks = store.loadMarks(scoreID: renderer.scoreID, page: pageIndex)
         }
         applyDrawing()
     }
@@ -287,8 +370,168 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
         guard !isApplyingDrawing, displayScale > 0 else { return }
         let inverse = 1 / displayScale
-        pageDrawing = canvasView.drawing.transformed(using: CGAffineTransform(scaleX: inverse, y: inverse))
+        let drawing = canvasView.drawing.transformed(using: CGAffineTransform(scaleX: inverse, y: inverse))
+        if activeLayer == AnnotationLayer.mainID {
+            pageDrawing = drawing
+            mainChanged = true
+        } else {
+            marks.layerDrawings[activeLayer] = drawing.strokes.isEmpty ? nil : drawing.dataRepresentation()
+            marksChanged = true
+        }
         scheduleSave()
+    }
+
+    // MARK: Stamps and text
+
+    private func placeMark(at point: CGPoint) {
+        guard let controller = annotationController else { return }
+        switch controller.tool {
+        case .stamp:
+            addMark(PageMark(kind: .stamp, text: controller.stamp, x: point.x, y: point.y,
+                             size: controller.size.stampSize, color: controller.markColor.rawValue, layer: activeLayer))
+        case .link:
+            askForPage(title: "Jump Link", initial: nil) { [weak self] target in
+                guard let self else { return }
+                self.addMark(PageMark(kind: .link, text: PageMark.linkTitle(target: target), x: point.x, y: point.y,
+                                      size: 12, color: InkColor.blue.rawValue, layer: self.activeLayer, target: target))
+            }
+        case .text:
+            askForText(title: "Add Text", initial: "") { [weak self] text in
+                self?.addMark(PageMark(kind: .text, text: text, x: point.x, y: point.y,
+                                       size: controller.size.textSize, color: controller.markColor.rawValue,
+                                       layer: self?.activeLayer ?? AnnotationLayer.mainID))
+            }
+        default:
+            break
+        }
+    }
+
+    private func addMark(_ mark: PageMark) {
+        var updated = marks
+        updated.items.append(mark)
+        commitMarks(updated, action: mark.kind == .text ? "Add Text" : mark.kind == .link ? "Add Link" : "Add Stamp")
+    }
+
+    private func tappedMark(_ id: UUID) {
+        guard let mark = marks.items.first(where: { $0.id == id }) else { return }
+        if marksView.mode == .none {
+            if mark.kind == .link, let target = mark.target { annotationController?.onJump?(target, pageIndex) }
+            return
+        }
+        if marksView.mode == .erase {
+            deleteMark(id)
+            return
+        }
+        let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
+        if mark.kind == .text {
+            sheet.addAction(UIAlertAction(title: "Edit Text", style: .default) { [weak self] _ in
+                self?.askForText(title: "Edit Text", initial: mark.text) { text in
+                    guard let self else { return }
+                    var updated = self.marks
+                    if let index = updated.items.firstIndex(where: { $0.id == id }) { updated.items[index].text = text }
+                    self.commitMarks(updated, action: "Edit Text")
+                }
+            })
+        }
+        if mark.kind == .link {
+            sheet.addAction(UIAlertAction(title: "Change Page", style: .default) { [weak self] _ in
+                self?.askForPage(title: "Jump Link", initial: mark.target) { target in
+                    guard let self else { return }
+                    var updated = self.marks
+                    if let index = updated.items.firstIndex(where: { $0.id == id }) {
+                        updated.items[index].target = target
+                        updated.items[index].text = PageMark.linkTitle(target: target)
+                    }
+                    self.commitMarks(updated, action: "Change Link")
+                }
+            })
+        }
+        sheet.addAction(UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in self?.deleteMark(id) })
+        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        if let popover = sheet.popoverPresentationController {
+            popover.sourceView = marksView
+            let scale = max(displayScale, 0.01)
+            popover.sourceRect = CGRect(x: mark.x * scale - 10, y: mark.y * scale - 10, width: 20, height: 20)
+        }
+        present(sheet)
+    }
+
+    private func deleteMark(_ id: UUID) {
+        var updated = marks
+        updated.items.removeAll { $0.id == id }
+        commitMarks(updated, action: "Delete")
+    }
+
+    private func moveMark(_ id: UUID, to point: CGPoint) {
+        var updated = marks
+        guard let index = updated.items.firstIndex(where: { $0.id == id }) else { return }
+        updated.items[index].x = point.x
+        updated.items[index].y = point.y
+        commitMarks(updated, action: "Move")
+    }
+
+    /// Saves a change to stamps or text straight away, with undo.
+    private func commitMarks(_ updated: PageMarks, action: String) {
+        guard let renderer, pageIndex >= 0 else { return }
+        flushSave()
+        let previous = marks
+        let scoreID = renderer.scoreID
+        let page = pageIndex
+        marks = updated
+        store.saveMarks(updated, scoreID: scoreID, page: page)
+        applyDrawing()
+        annotationController?.activeCanvas = canvasView
+        undoManager?.registerUndo(withTarget: self) { view in
+            if view.pageIndex == page && view.renderer?.scoreID == scoreID {
+                view.commitMarks(previous, action: action)
+            } else {
+                AnnotationStore().saveMarks(previous, scoreID: scoreID, page: page)
+            }
+        }
+        undoManager?.setActionName(action)
+    }
+
+    private func askForText(title: String, initial: String, completion: @escaping (String) -> Void) {
+        let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
+        alert.addTextField { field in
+            field.text = initial
+            field.placeholder = "Text"
+            field.autocapitalizationType = .sentences
+        }
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Done", style: .default) { [weak alert] _ in
+            let text = alert?.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !text.isEmpty { completion(text) }
+        })
+        present(alert)
+    }
+
+    /// Asks which page a jump link goes to (numbers as printed in the reader, from 1).
+    private func askForPage(title: String, initial: Int?, completion: @escaping (Int) -> Void) {
+        guard let renderer else { return }
+        let count = renderer.pageCount
+        let alert = UIAlertController(
+            title: title,
+            message: "Tapping the link while reading jumps to this page, with a button to come back. Use it for repeats, D.S. and codas.",
+            preferredStyle: .alert)
+        alert.addTextField { field in
+            field.keyboardType = .numberPad
+            field.placeholder = "Page (1–\(count))"
+            if let initial { field.text = "\(initial + 1)" }
+        }
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Done", style: .default) { [weak alert] _ in
+            guard let text = alert?.textFields?.first?.text, let number = Int(text.trimmingCharacters(in: .whitespaces)),
+                  number >= 1, number <= count else { return }
+            completion(number - 1)
+        })
+        present(alert)
+    }
+
+    private func present(_ controller: UIViewController) {
+        var top = window?.rootViewController
+        while let presented = top?.presentedViewController { top = presented }
+        top?.present(controller, animated: true)
     }
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
@@ -313,6 +556,13 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
     private func saveNow() {
         saveWorkItem = nil
         guard let renderer, pageIndex >= 0 else { return }
-        store.save(pageDrawing, scoreID: renderer.scoreID, page: pageIndex)
+        if mainChanged {
+            store.save(pageDrawing, scoreID: renderer.scoreID, page: pageIndex)
+            mainChanged = false
+        }
+        if marksChanged {
+            store.saveMarks(marks, scoreID: renderer.scoreID, page: pageIndex)
+            marksChanged = false
+        }
     }
 }

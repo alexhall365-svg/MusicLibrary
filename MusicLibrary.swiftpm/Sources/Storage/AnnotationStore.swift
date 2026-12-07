@@ -110,8 +110,93 @@ struct AnnotationStore {
         let contents = try? FileManager.default.contentsOfDirectory(
             at: paths.annotationsDirectory(for: scoreID), includingPropertiesForKeys: nil)
         // Your own pages only (not a "director" folder of someone else's markings).
-        return (contents ?? []).contains { $0.pathExtension == "drawing" }
+        return (contents ?? []).contains { ["drawing", "marks"].contains($0.pathExtension) }
     }
+
+    // MARK: Stamps, text, layers (extra files)
+
+    /// Files beside the drawings that sync the same way: `page-<n>.marks`
+    /// (stamps, text, extra layers) and `score.extras` (the layer list).
+    static let extrasFileName = "score.extras"
+
+    static func marksFileName(page: Int) -> String { "page-\(page).marks" }
+
+    /// The page a file belongs to, or nil for the score-wide file.
+    static func page(ofExtraFile name: String) -> Int? {
+        guard name.hasPrefix("page-"), name.hasSuffix(".marks") else { return nil }
+        return Int(name.dropFirst(5).dropLast(6))
+    }
+
+    static func isExtraFileName(_ name: String) -> Bool {
+        name == extrasFileName || page(ofExtraFile: name) != nil
+    }
+
+    struct ExtraFile {
+        let scoreID: UUID
+        let name: String
+        let url: URL
+    }
+
+    /// Every stamps/text/layers file of your own on the device.
+    func allExtraFiles() -> [ExtraFile] {
+        let fileManager = FileManager.default
+        let folders = (try? fileManager.contentsOfDirectory(
+            at: paths.annotationsDirectory, includingPropertiesForKeys: nil)) ?? []
+        var result: [ExtraFile] = []
+        for folder in folders {
+            guard let scoreID = UUID(uuidString: folder.lastPathComponent) else { continue }
+            let files = (try? fileManager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+            for file in files where Self.isExtraFileName(file.lastPathComponent) {
+                result.append(ExtraFile(scoreID: scoreID, name: file.lastPathComponent, url: file))
+            }
+        }
+        return result
+    }
+
+    func extraFileURL(scoreID: UUID, name: String, director: Bool = false) -> URL {
+        var folder = paths.annotationsDirectory(for: scoreID)
+        if director { folder = folder.appendingPathComponent("director", isDirectory: true) }
+        return folder.appendingPathComponent(name)
+    }
+
+    func loadMarks(scoreID: UUID, page: Int, director: Bool = false) -> PageMarks {
+        let url = extraFileURL(scoreID: scoreID, name: Self.marksFileName(page: page), director: director)
+        return (try? Data(contentsOf: url)).flatMap(PageMarks.decode) ?? PageMarks()
+    }
+
+    func saveMarks(_ marks: PageMarks, scoreID: UUID, page: Int) {
+        writeExtra(marks.isEmpty ? nil : marks.encoded(), scoreID: scoreID, name: Self.marksFileName(page: page))
+    }
+
+    func loadExtras(scoreID: UUID, director: Bool = false) -> ScoreExtras {
+        let url = extraFileURL(scoreID: scoreID, name: Self.extrasFileName, director: director)
+        return (try? Data(contentsOf: url)).flatMap(ScoreExtras.decode) ?? ScoreExtras()
+    }
+
+    func saveExtras(_ extras: ScoreExtras, scoreID: UUID) {
+        writeExtra(extras.isDefault ? nil : extras.encoded(), scoreID: scoreID, name: Self.extrasFileName)
+    }
+
+    /// Writes (or with nil, removes) one of your own extra files and announces it for sync.
+    private func writeExtra(_ data: Data?, scoreID: UUID, name: String) {
+        let url = extraFileURL(scoreID: scoreID, name: name)
+        defer { NotificationCenter.default.post(name: Self.didChange, object: scoreID) }
+        guard let data else {
+            try? FileManager.default.removeItem(at: url)
+            return
+        }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: url, options: .atomic)
+    }
+
+    /// Removes an extra file that was deleted on another device (or by the director).
+    func removeExtraFile(scoreID: UUID, name: String, director: Bool) {
+        try? FileManager.default.removeItem(at: extraFileURL(scoreID: scoreID, name: name, director: director))
+        Self.postRemoteChange(scoreID: scoreID, page: Self.page(ofExtraFile: name) ?? -1)
+    }
+
+    /// Notification `userInfo` page for changes to the score-wide file.
+    static let allPages = -1
 
     func deleteAll(for scoreID: UUID) {
         try? FileManager.default.removeItem(at: paths.annotationsDirectory(for: scoreID))

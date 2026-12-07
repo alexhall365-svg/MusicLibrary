@@ -8,6 +8,7 @@ struct ReaderSettingsView: View {
     @AppStorage(ReaderSettings.halfTurnsKey) private var halfTurns = false
     @AppStorage(ReaderSettings.pencilWritesKey) private var pencilWrites = true
     @AppStorage(ReaderSettings.appearanceKey) private var appearance = PageAppearance.normal.rawValue
+    @AppStorage(HeadGestureCamera.reverseKey) private var reverseHeadTurns = false
 
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
@@ -37,6 +38,14 @@ struct ReaderSettingsView: View {
                     } footer: {
                         Text("Pick up your Pencil and write on the page, without tapping the pencil button first. Fingers still turn pages. The pencil button is still there for choosing pens and writing with a finger. Performance mode locks the page, so nothing is written by accident. Double-tap or squeeze the Pencil to switch to the eraser (or to your previous pen, depending on Settings > Apple Pencil).")
                     }
+                }
+
+                Section {
+                    Toggle("Swap Directions", isOn: $reverseHeadTurns)
+                } header: {
+                    Text("Turning Pages with Your Head")
+                } footer: {
+                    Text("Switch on in the reader's \u{22EF} menu. Turn your head to one side and back to turn the page; turn the other way to go back. Uses the front camera on the device only; nothing is recorded or sent anywhere. If turning right goes back a page, swap the directions.")
                 }
 
                 Section {

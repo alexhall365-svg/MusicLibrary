@@ -26,6 +26,11 @@ final class SyncTests: XCTestCase {
         XCTAssertEqual(SyncRecordName.parse(SyncRecordName.scoreFile(id)), .scoreFile(id))
         XCTAssertEqual(SyncRecordName.parse(SyncRecordName.setlist(id)), .setlist(id))
         XCTAssertEqual(SyncRecordName.parse(SyncRecordName.annotation(scoreID: id, page: 12)), .annotation(scoreID: id, page: 12))
+        XCTAssertEqual(SyncRecordName.parse(SyncRecordName.annotationFile(scoreID: id, name: "page-4.marks")),
+                       .annotationFile(scoreID: id, name: "page-4.marks"))
+        XCTAssertEqual(SyncRecordName.parse(SyncRecordName.annotationFile(scoreID: id, name: "score.extras")),
+                       .annotationFile(scoreID: id, name: "score.extras"))
+        XCTAssertNil(SyncRecordName.parse("anf-\(id.uuidString)-../secret"), "Only known file names are accepted")
         XCTAssertNil(SyncRecordName.parse("cloudkit.zoneshare"))
         XCTAssertNil(SyncRecordName.parse("score-not-a-uuid"))
     }

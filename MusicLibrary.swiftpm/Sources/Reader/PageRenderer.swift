@@ -177,8 +177,15 @@ final class PageRenderer: @unchecked Sendable {
         }
     }
 
-    private var marginsFile: URL {
+    private var marginsFile: URL { Self.marginsFile(scoreID) }
+
+    private static func marginsFile(_ scoreID: UUID) -> URL {
         LibraryPaths.shared.pageMarginsDirectory.appendingPathComponent("\(scoreID.uuidString)-v1.json")
+    }
+
+    /// After the PDF changes, its margins are found again.
+    static func forgetMargins(scoreID: UUID) {
+        try? FileManager.default.removeItem(at: marginsFile(scoreID))
     }
 
     private func loadMarginsIfNeeded() {

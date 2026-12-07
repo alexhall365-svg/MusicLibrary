@@ -6,6 +6,10 @@ struct ReaderView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var session: ReaderSession
     @State private var annotation = AnnotationController()
+    /// After following a jump link: the page to come back to.
+    @State private var jumpBack: Int?
+    @State private var headCamera = HeadGestureCamera()
+    @State private var cameraUnavailable = false
 
     init(request: ReaderRequest) {
         _session = State(initialValue: ReaderSession(
@@ -36,7 +40,7 @@ struct ReaderView: View {
             .ignoresSafeArea()
 
             if session.chromeVisible && !session.isAnnotating {
-                ReaderChrome(session: session, onClose: close)
+                ReaderChrome(session: session, annotation: annotation, onClose: close)
                     .ignoresSafeArea(.keyboard)
                     .transition(.opacity)
             }
@@ -44,6 +48,37 @@ struct ReaderView: View {
             if session.isAnnotating {
                 annotationOverlay
                     .ignoresSafeArea(.keyboard)
+            }
+
+            if let back = jumpBack, !session.isAnnotating {
+                VStack {
+                    Spacer()
+                    HStack {
+                        Button {
+                            session.goToPage(back)
+                            jumpBack = nil
+                        } label: {
+                            Label("Back to Page \(back + 1)", systemImage: "arrow.uturn.backward")
+                                .font(.callout.weight(.semibold))
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 10)
+                                .background(.regularMaterial, in: Capsule())
+                        }
+                        Button {
+                            jumpBack = nil
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.caption.weight(.bold))
+                                .frame(width: 32, height: 32)
+                                .background(.regularMaterial, in: Circle())
+                        }
+                        .accessibilityLabel("Stay here")
+                        Spacer()
+                    }
+                    .padding(.leading, 16)
+                    .padding(.bottom, session.chromeVisible ? 72 : 20)
+                }
+                .transition(.opacity)
             }
         }
         .background(
@@ -69,11 +104,39 @@ struct ReaderView: View {
                     withAnimation(.easeInOut(duration: 0.2)) { session.chromeVisible = false }
                 }
             }
+            annotation.loadExtras(for: session.currentScore.id)
+            annotation.onJump = { target, from in
+                withAnimation { jumpBack = from }
+                session.goToPage(target)
+            }
             UIApplication.shared.isIdleTimerDisabled = true
             // Close any keyboard still open behind the reader (e.g. from search).
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         }
+        .onChange(of: session.headGestures) { _, on in
+            if on {
+                headCamera.onTurn = { turn in handle(turn > 0 ? .next : .previous) }
+                Task {
+                    if !(await headCamera.start()) {
+                        session.headGestures = false
+                        cameraUnavailable = true
+                    }
+                }
+            } else {
+                headCamera.stop()
+            }
+        }
+        .alert("Camera Not Available", isPresented: $cameraUnavailable) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Turning pages with your head needs the front camera. You can allow it in Settings > Privacy & Security > Camera > Quire.")
+        }
+        .onChange(of: session.currentScore.id) { _, id in
+            annotation.loadExtras(for: id)
+            jumpBack = nil
+        }
         .onDisappear {
+            headCamera.stop()
             UIApplication.shared.isIdleTimerDisabled = false
             session.saveProgress()
             try? modelContext.save()
@@ -151,7 +214,10 @@ struct ReaderView: View {
 /// The top and bottom bars shown over the music.
 private struct ReaderChrome: View {
     @Bindable var session: ReaderSession
+    let annotation: AnnotationController
     let onClose: () -> Void
+    @State private var showingBookmarks = false
+    @State private var editingPages = false
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// iPhone (and narrow iPad split view): fewer, smaller controls.
@@ -185,6 +251,16 @@ private struct ReaderChrome: View {
             }
         }
         .exportSheet($exportRequest)
+        .sheet(isPresented: $editingPages) {
+            PageEditorView(score: session.currentScore) { mapPage in
+                session.reloadCurrentScore(mapPage: mapPage)
+            }
+        }
+        .sheet(isPresented: $showingBookmarks) {
+            BookmarksView(controller: annotation, currentPage: session.pageIndex, pageCount: session.pageCount) { page in
+                session.goToPage(page)
+            }
+        }
         .alert("Go to Page", isPresented: $showingGoTo) {
             TextField("1–\(session.pageCount)", text: $goToText)
                 .keyboardType(.numberPad)
@@ -302,12 +378,28 @@ private struct ReaderChrome: View {
             }
             .pickerStyle(.menu)
 
+            Button {
+                showingBookmarks = true
+            } label: {
+                Label("Bookmarks", systemImage: "bookmark")
+            }
+            if !session.isPerformanceMode && CloudSync.shared.canEdit(session.currentScore) {
+                Button {
+                    editingPages = true
+                } label: {
+                    Label("Edit Pages…", systemImage: "doc.on.doc")
+                }
+            }
+
             Section {
                 Toggle(isOn: $session.trimMargins) {
                     Label("Fill the Screen", systemImage: "arrow.up.left.and.arrow.down.right")
                 }
                 Toggle(isOn: $session.halfTurns) {
                     Label("Half-Page Turns", systemImage: "rectangle.split.1x2")
+                }
+                Toggle(isOn: $session.headGestures) {
+                    Label("Turn Pages with Head", systemImage: "face.smiling")
                 }
             }
         } label: {

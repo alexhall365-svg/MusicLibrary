@@ -39,6 +39,8 @@ final class ReaderSession {
         }
     }
     let animateTurns = ReaderSettings.animateTurns
+    /// Turn pages by turning your head (front camera). Off each time the reader opens.
+    var headGestures = false
 
     private static let twoUpKey = "reader.twoUpInLandscape"
 
@@ -181,6 +183,17 @@ final class ReaderSession {
     func previousScore() {
         turnedForward = false
         if hasPreviousScore { moveToScore(scoreIndex - 1, atEnd: false) }
+    }
+
+    /// After the score's pages were edited: reopen it, keeping your place.
+    func reloadCurrentScore(mapPage: (Int) -> Int) {
+        let score = currentScore
+        let page = mapPage(pageIndex)
+        isPeeking = false
+        renderer = PageRenderer(scoreID: score.id, url: score.fileURL)
+        pageIndex = page
+        normalize()
+        saveProgress()
     }
 
     func saveProgress() {

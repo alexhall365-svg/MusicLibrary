@@ -226,6 +226,8 @@ final class ZoomableSpreadView: UIView, UIScrollViewDelegate, UIPencilInteractio
 
     @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
         guard bounds.width > 0 else { return }
+        // A tap on a jump link is handled by the link.
+        if let hit = hitTest(gesture.location(in: self), with: nil), hit is MarksOverlayView { return }
         claimKeyboard()
         let x = gesture.location(in: self).x / bounds.width
         if x < 0.3 {
@@ -342,8 +344,11 @@ final class SpreadContainerView: UIView {
             view.appearance = state.appearance
             view.band = peeking ? .bottom : .full
             view.configure(renderer: renderer, pageIndex: page)
+            view.setLayers(active: controller.activeLayer, hidden: controller.hiddenLayers)
             view.setAnnotating(state.annotating, pencilWrites: state.pencilWrites,
-                               tool: controller.pkTool, fingerDrawing: controller.fingerDrawing)
+                               tool: controller.pkTool, fingerDrawing: controller.fingerDrawing,
+                               marksMode: Self.marksMode(state: state, tool: controller.tool),
+                               ruler: controller.rulerActive)
         }
         configurePeek(state: state, peeking: peeking, renderer: renderer, controller: controller)
 
@@ -354,6 +359,12 @@ final class SpreadContainerView: UIView {
         self.trimMargins = state.trimMargins
         setNeedsLayout()
         if changed { prefetchNeighbours() }
+    }
+
+    private static func marksMode(state: SpreadState, tool: AnnotationTool) -> MarksOverlayView.Mode {
+        guard state.annotating else { return .none }
+        if tool.placesMarks { return .place }
+        return tool == .eraser ? .erase : .none
     }
 
     private func configurePeek(state: SpreadState, peeking: Bool, renderer: PageRenderer, controller: AnnotationController) {
@@ -376,6 +387,7 @@ final class SpreadContainerView: UIView {
         view.appearance = state.appearance
         view.band = .top
         view.configure(renderer: renderer, pageIndex: page)
+        view.setLayers(active: controller.activeLayer, hidden: controller.hiddenLayers)
         view.setAnnotating(false, tool: controller.pkTool, fingerDrawing: false)
         divider.isHidden = false
     }
