@@ -3,13 +3,21 @@ import StoreKit
 
 /// Explains Pro and sells the one-time unlock.
 struct PaywallView: View {
+    /// Shown as a page in the sidebar's detail column rather than a sheet.
+    var isPage = false
     @Environment(AppState.self) private var appState
-    @Environment(\.dismiss) private var dismiss
     @State private var showingRedeem = false
 
     var body: some View {
+        content
+            .navigationTitle(isPage ? "Pro" : "")
+            .navigationBarTitleDisplayMode(.inline)
+            .pageOrSheet(isPage)
+    }
+
+    @ViewBuilder private var content: some View {
         let pro = appState.pro
-        NavigationStack {
+        Group {
             ScrollView {
                 VStack(spacing: 22) {
                     Image(systemName: pro.isPro ? "checkmark.seal.fill" : "sparkles")
@@ -88,11 +96,6 @@ struct PaywallView: View {
                 .padding(24)
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
-            }
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
             }
             .task { if pro.product == nil { await pro.loadProduct() } } // retried each time Pro opens
             .offerCodeRedemption(isPresented: $showingRedeem) { result in

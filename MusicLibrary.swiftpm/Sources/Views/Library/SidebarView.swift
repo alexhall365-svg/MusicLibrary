@@ -12,9 +12,6 @@ struct SidebarView: View {
     @State private var setlistToRename: Setlist?
     @State private var renameText = ""
     @State private var setlistToDelete: Setlist?
-    @State private var showingPaywall = false
-    @State private var showingSync = false
-    @State private var showingSettings = false
     @State private var newListLibrary: String?
     @Environment(AppState.self) private var appState
     @Environment(CloudSync.self) private var sync
@@ -80,14 +77,10 @@ struct SidebarView: View {
             }
 
             Section("Tools") {
-                Button {
-                    showingSettings = true
-                } label: {
+                NavigationLink(value: SidebarItem.settings) {
                     Label("Settings", systemImage: "gearshape")
                 }
-                Button {
-                    showingSync = true
-                } label: {
+                NavigationLink(value: SidebarItem.sync) {
                     Label {
                         Text("iCloud & Groups")
                     } icon: {
@@ -100,18 +93,13 @@ struct SidebarView: View {
                 NavigationLink(value: SidebarItem.duplicates) {
                     Label("Find Duplicates", systemImage: "doc.on.doc")
                 }
-                Button {
-                    showingPaywall = true
-                } label: {
+                NavigationLink(value: SidebarItem.pro) {
                     Label(appState.pro.isPro ? "Pro Unlocked" : "Unlock Pro",
                           systemImage: appState.pro.isPro ? "checkmark.seal" : "star.circle")
                 }
             }
         }
         .navigationTitle(AppConfig.displayName)
-        .sheet(isPresented: $showingPaywall) { PaywallView() }
-        .sheet(isPresented: $showingSync) { SyncSettingsView() }
-        .sheet(isPresented: $showingSettings) { ReaderSettingsView() }
         .refreshable { await sync.syncNow() }
         .alert("New Group List", isPresented: Binding(
             get: { newListLibrary != nil }, set: { if !$0 { newListLibrary = nil } })

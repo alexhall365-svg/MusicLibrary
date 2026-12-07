@@ -158,21 +158,26 @@ final class ZoomableSpreadView: UIView, UIScrollViewDelegate, UIPencilInteractio
     private func animateTurn(forward: Bool) {
         guard window != nil, bounds.width > 0,
               let snapshot = container.snapshotView(afterScreenUpdates: false) else { return }
+        // The old page lifts slightly at its outer edge and slides off towards
+        // the spine side, over the new page: a light, quick flick rather than a
+        // full swing about the spine.
         let frame = bounds
         addSubview(snapshot)
         snapshot.layer.anchorPoint = CGPoint(x: forward ? 0 : 1, y: 0.5)
         snapshot.bounds = CGRect(origin: .zero, size: frame.size)
         snapshot.layer.position = CGPoint(x: forward ? frame.minX : frame.maxX, y: frame.midY)
-        let shade = UIView(frame: snapshot.bounds)
-        shade.backgroundColor = .black
-        shade.alpha = 0
-        snapshot.addSubview(shade)
+        snapshot.layer.shadowColor = UIColor.black.cgColor
+        snapshot.layer.shadowOpacity = 0.18
+        snapshot.layer.shadowRadius = 8
+        snapshot.layer.shadowOffset = .zero
+        snapshot.layer.shadowPath = UIBezierPath(rect: snapshot.bounds).cgPath
 
-        var perspective = CATransform3DIdentity
-        perspective.m34 = -1 / 2600
-        UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseIn, .allowUserInteraction]) {
-            snapshot.layer.transform = CATransform3DRotate(perspective, forward ? -.pi / 2 : .pi / 2, 0, 1, 0)
-            shade.alpha = 0.3
+        var transform = CATransform3DIdentity
+        transform.m34 = -1 / 2000
+        transform = CATransform3DTranslate(transform, forward ? -frame.width : frame.width, 0, 0)
+        transform = CATransform3DRotate(transform, forward ? -0.35 : 0.35, 0, 1, 0)
+        UIView.animate(withDuration: 0.16, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+            snapshot.layer.transform = transform
         } completion: { _ in
             snapshot.removeFromSuperview()
         }
@@ -183,7 +188,7 @@ final class ZoomableSpreadView: UIView, UIScrollViewDelegate, UIPencilInteractio
         guard window != nil, let snapshot = container.snapshotView(afterScreenUpdates: false) else { return }
         snapshot.frame = bounds
         addSubview(snapshot)
-        UIView.animate(withDuration: 0.15, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+        UIView.animate(withDuration: 0.12, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
             snapshot.alpha = 0
         } completion: { _ in
             snapshot.removeFromSuperview()

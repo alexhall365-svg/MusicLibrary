@@ -2,7 +2,8 @@ import SwiftUI
 
 /// App settings: how the reader looks and behaves.
 struct ReaderSettingsView: View {
-    @Environment(\.dismiss) private var dismiss
+    /// Shown as a page in the sidebar's detail column rather than a sheet.
+    var isPage = false
     @AppStorage(ReaderSettings.animateTurnsKey) private var animateTurns = true
     @AppStorage(ReaderSettings.trimMarginsKey) private var trimMargins = true
     @AppStorage(ReaderSettings.halfTurnsKey) private var halfTurns = false
@@ -13,7 +14,11 @@ struct ReaderSettingsView: View {
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     var body: some View {
-        NavigationStack {
+        content.pageOrSheet(isPage)
+    }
+
+    @ViewBuilder private var content: some View {
+        Group {
             Form {
                 Section {
                     Toggle("Fill the Screen", isOn: $trimMargins)
@@ -59,11 +64,6 @@ struct ReaderSettingsView: View {
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
         }
     }
 }

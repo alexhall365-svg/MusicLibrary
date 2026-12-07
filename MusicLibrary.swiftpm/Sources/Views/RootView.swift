@@ -13,6 +13,9 @@ enum SidebarItem: Hashable {
     case choir(String)
     case labelling
     case duplicates
+    case settings
+    case sync
+    case pro
 }
 
 struct RootView: View {
@@ -112,6 +115,12 @@ struct RootView: View {
             AutoLabelView()
         case .duplicates:
             DuplicatesView()
+        case .settings:
+            ReaderSettingsView(isPage: true)
+        case .sync:
+            SyncSettingsView(isPage: true)
+        case .pro:
+            PaywallView(isPage: true)
         }
     }
 }

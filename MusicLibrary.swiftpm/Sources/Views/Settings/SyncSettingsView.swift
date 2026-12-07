@@ -3,7 +3,8 @@ import CloudKit
 
 /// "iCloud & Groups": sync with your own devices, and the Choir Library.
 struct SyncSettingsView: View {
-    @Environment(\.dismiss) private var dismiss
+    /// Shown as a page in the sidebar's detail column rather than a sheet.
+    var isPage = false
     @Environment(AppState.self) private var appState
     @Environment(CloudSync.self) private var sync
     @State private var bytesUsed: Int64 = 0
@@ -20,8 +21,12 @@ struct SyncSettingsView: View {
     @State private var errorMessage: String?
 
     var body: some View {
+        content.pageOrSheet(isPage)
+    }
+
+    @ViewBuilder private var content: some View {
         @Bindable var sync = sync
-        NavigationStack {
+        Group {
             Form {
                 if sync.demoMode {
                     // Screenshots: the group section only (the simulator has no iCloud).
@@ -77,11 +82,6 @@ struct SyncSettingsView: View {
             }
             .navigationTitle("iCloud & Groups")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
             .task {
                 _ = await sync.currentUserID()
                 bytesUsed = sync.iCloudBytesUsed()
