@@ -37,7 +37,7 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
     /// The page as rendered, before any night-mode inversion.
     private var pageImage: UIImage?
     private var measuringPage = -1
-    private let canvasView = PKCanvasView()
+    private let canvasView = QuietCanvasView()
     /// The group director's markings (members only): shown under your own
     /// annotations, and never editable here.
     private let directorView = PKCanvasView()
@@ -48,6 +48,8 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
     private let marksView = MarksOverlayView()
     /// Stamps, text and extra layers' strokes on this page.
     private var marks = PageMarks()
+    /// Where this page's visible markings are, in page points.
+    private var markedArea = CGRect.null
     private var directorMarks = PageMarks()
     private var activeLayer = AnnotationLayer.mainID
     private var hiddenLayers: Set<String> = []
@@ -145,6 +147,7 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
         pageDrawing = store.loadDrawing(scoreID: renderer.scoreID, page: pageIndex)
         marks = store.loadMarks(scoreID: renderer.scoreID, page: pageIndex)
         loadDirectorMarkings()
+        updateMarkedArea()
         mainChanged = false
         marksChanged = false
         displayScale = 0
@@ -161,6 +164,7 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
         marksView.mode = band == .full ? marksMode : .none
         canvasView.isRulerActive = ruler && annotating
         canvasView.tool = tool
+        canvasView.allowsEditMenu = annotating && tool is PKLassoTool
         if annotating {
             canvasView.drawingPolicy = fingerDrawing ? .anyInput : .default
         } else {
@@ -180,7 +184,7 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
             renderer.measureMargins([pageIndex]) { [weak self] in self?.setNeedsLayout() }
         }
         let rect = PageFit.pageFrame(
-            pageSize: pageSize, visible: trims ? renderer.printedArea(pageIndex) : nil,
+            pageSize: pageSize, visible: trims ? keepingMarkings(renderer.printedArea(pageIndex)) : nil,
             in: bounds.size, alignment: alignment)
         imageView.frame = rect
         directorView.frame = rect
@@ -198,6 +202,35 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
             applyDrawing()
         }
         loadImage(width: rect.width)
+    }
+
+    /// The printed area grown to take in your markings, so "Fill the Screen"
+    /// never trims away notes written in the margin.
+    private func keepingMarkings(_ printed: CGRect?) -> CGRect? {
+        guard let printed else { return nil }
+        return markedArea.isNull ? printed : printed.union(markedArea)
+    }
+
+    /// Recomputed when a page's markings load or layers change, not while you
+    /// draw, so the page doesn't shift under your pen.
+    private func updateMarkedArea() {
+        var area = CGRect.null
+        for drawing in [activeDrawing, otherLayersDrawing, directorDrawing] where !drawing.strokes.isEmpty {
+            area = area.union(drawing.bounds)
+        }
+        let items = marks.items.filter { $0.layer == activeLayer || !hiddenLayers.contains($0.layer) }
+            + directorMarks.items
+        for item in items {
+            // Roughly the label's size: wide enough for its text.
+            let height = item.size * 1.3
+            let width = item.size * max(1, Double(item.text.count) * 0.6) + item.size * 0.6
+            area = area.union(CGRect(x: item.x - width / 2, y: item.y - height / 2, width: width, height: height))
+        }
+        let padded = area.isNull ? area : area.insetBy(dx: -6, dy: -6)
+        if padded != markedArea {
+            markedArea = padded
+            setNeedsLayout()
+        }
     }
 
     private func layoutBand() {
@@ -301,6 +334,7 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
         flushSave()
         activeLayer = active
         hiddenLayers = hidden
+        updateMarkedArea()
         applyDrawing()
     }
 
@@ -364,6 +398,7 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
             pageDrawing = store.loadDrawing(scoreID: renderer.scoreID, page: pageIndex)
             marks = store.loadMarks(scoreID: renderer.scoreID, page: pageIndex)
         }
+        updateMarkedArea()
         applyDrawing()
     }
 
@@ -563,6 +598,43 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
         if marksChanged {
             store.saveMarks(marks, scoreID: renderer.scoreID, page: pageIndex)
             marksChanged = false
+        }
+    }
+}
+
+/// The drawing canvas without PencilKit's "Select All / Insert Space" menu,
+/// which a stray finger tap or long press brings up. The menu is kept while
+/// the lasso is in use, for copying or deleting a selection.
+final class QuietCanvasView: PKCanvasView {
+    var allowsEditMenu = false {
+        didSet { if allowsEditMenu != oldValue { updateMenuGestures() } }
+    }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        allowsEditMenu && super.canPerformAction(action, withSender: sender)
+    }
+
+    override func addGestureRecognizer(_ gestureRecognizer: UIGestureRecognizer) {
+        super.addGestureRecognizer(gestureRecognizer)
+        updateMenuGestures()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        updateMenuGestures()
+    }
+
+    /// PencilKit's taps and long presses only bring up that menu; drawing,
+    /// scrolling and zooming use other gestures, which are left alone.
+    private func updateMenuGestures() {
+        for recognizer in gestureRecognizers ?? []
+        where recognizer is UITapGestureRecognizer || recognizer is UILongPressGestureRecognizer {
+            recognizer.isEnabled = allowsEditMenu
+        }
+        for interaction in interactions {
+            if let menu = interaction as? UIEditMenuInteraction, !allowsEditMenu {
+                menu.dismissMenu()
+            }
         }
     }
 }
