@@ -59,7 +59,7 @@ final class ReaderSession {
         let index = min(max(startIndex, 0), scores.count - 1)
         self.scoreIndex = index
         let score = scores[index]
-        self.renderer = PageRenderer(scoreID: score.id, url: score.fileURL)
+        self.renderer = Diagnostics.measure("Opening PDF") { PageRenderer(scoreID: score.id, url: score.fileURL) }
         self.twoUpEnabled = UserDefaults.standard.object(forKey: Self.twoUpKey) as? Bool ?? true
         self.stackEnabled = ReaderSettings.stackWidePages
         // A setlist always starts each piece at the top; a single score resumes.
@@ -142,6 +142,7 @@ final class ReaderSession {
         let landscape = size.width > size.height
         let roomy = size.width >= 1000  // every iPad in landscape; no iPhone (max ~956 pt)
         guard landscape != isLandscape || roomy != hasRoomForTwoPages else { return }
+        Diagnostics.note("Reader size \(Int(size.width))×\(Int(size.height))")
         isPeeking = false
         isLandscape = landscape
         hasRoomForTwoPages = roomy
@@ -149,6 +150,7 @@ final class ReaderSession {
     }
 
     func toggleTwoUp() {
+        Diagnostics.note("Two-page button")
         isPeeking = false
         if isLandscape {
             twoUpEnabled.toggle()
@@ -163,6 +165,7 @@ final class ReaderSession {
     /// Shifts which pages are paired by one (1–2, 3–4 ↔ 1, 2–3, 4–5), in both
     /// orientations, for this score.
     func shiftPairs() {
+        Diagnostics.note("Shift pairs")
         isPeeking = false
         pairOffset = pairOffset == 0 ? 1 : 0
         UserDefaults.standard.set(pairOffset, forKey: Self.pairOffsetKey(currentScore))
@@ -238,7 +241,7 @@ final class ReaderSession {
         let score = currentScore
         let page = mapPage(pageIndex)
         isPeeking = false
-        renderer = PageRenderer(scoreID: score.id, url: score.fileURL)
+        renderer = Diagnostics.measure("Opening PDF") { PageRenderer(scoreID: score.id, url: score.fileURL) }
         pageIndex = page
         loadPairing()
         normalize()
@@ -246,15 +249,17 @@ final class ReaderSession {
     }
 
     func saveProgress() {
+        Diagnostics.note("Page \(pageIndex + 1)\(pagesPerSpread == 2 ? " (two pages\(isStacking ? ", stacked" : ""))" : "")")
         currentScore.lastPageIndex = pageIndex
     }
 
     private func moveToScore(_ index: Int, atEnd: Bool) {
+        Diagnostics.note("Next/previous score in setlist")
         isPeeking = false
         saveProgress()
         scoreIndex = index
         let score = currentScore
-        renderer = PageRenderer(scoreID: score.id, url: score.fileURL)
+        renderer = Diagnostics.measure("Opening PDF") { PageRenderer(scoreID: score.id, url: score.fileURL) }
         score.lastOpened = Date()
         pageIndex = atEnd ? max(currentRange.upperBound - 1, 0) : currentRange.lowerBound
         loadPairing()

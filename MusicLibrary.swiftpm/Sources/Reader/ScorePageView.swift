@@ -144,10 +144,12 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
         imageView.image = nil
         pageImage = nil
         requestedImageKey = nil
-        pageDrawing = store.loadDrawing(scoreID: renderer.scoreID, page: pageIndex)
-        marks = store.loadMarks(scoreID: renderer.scoreID, page: pageIndex)
-        loadDirectorMarkings()
-        updateMarkedArea()
+        Diagnostics.measure("Loading page markings") {
+            pageDrawing = store.loadDrawing(scoreID: renderer.scoreID, page: pageIndex)
+            marks = store.loadMarks(scoreID: renderer.scoreID, page: pageIndex)
+            loadDirectorMarkings()
+            updateMarkedArea()
+        }
         mainChanged = false
         marksChanged = false
         displayScale = 0
@@ -277,28 +279,28 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
             imageView.image = nil
             return
         }
-        imageView.image = appearance == .night ? Self.inverted(pageImage) : pageImage
+        guard appearance == .night else {
+            imageView.image = pageImage
+            return
+        }
+        if let cached = PageInverter.cached(pageImage) {
+            imageView.image = cached
+            return
+        }
+        // Inverting a large page takes a moment: do it off the main thread, and
+        // keep whatever is showing until it's ready.
+        if imageView.image === pageImage { imageView.image = nil }
+        let source = pageImage
+        PageInverter.queue.async { [weak self] in
+            let inverted = PageInverter.inverted(source)
+            DispatchQueue.main.async {
+                guard let self, self.pageImage === source, self.appearance == .night else { return }
+                self.imageView.image = inverted
+            }
+        }
     }
 
-    private static let ciContext = CIContext()
-    private static let invertedImages: NSCache<UIImage, UIImage> = {
-        let cache = NSCache<UIImage, UIImage>()
-        cache.totalCostLimit = 64 * 1024 * 1024
-        return cache
-    }()
 
-    /// White music on black, for night mode.
-    private static func inverted(_ image: UIImage) -> UIImage {
-        if let cached = invertedImages.object(forKey: image) { return cached }
-        guard let cgImage = image.cgImage else { return image }
-        let filter = CIFilter.colorInvert()
-        filter.inputImage = CIImage(cgImage: cgImage)
-        guard let output = filter.outputImage,
-              let result = ciContext.createCGImage(output, from: output.extent) else { return image }
-        let inverted = UIImage(cgImage: result, scale: image.scale, orientation: image.imageOrientation)
-        invertedImages.setObject(inverted, forKey: image, cost: cgImage.width * cgImage.height * 4)
-        return inverted
-    }
 
     private func loadImage(width: CGFloat) {
         guard let renderer, width > 0 else { return }
@@ -636,5 +638,34 @@ final class QuietCanvasView: PKCanvasView {
                 menu.dismissMenu()
             }
         }
+    }
+}
+
+/// Night-mode page images (white on black), made off the main thread.
+enum PageInverter {
+    static let queue = DispatchQueue(label: "PageInverter", qos: .userInitiated)
+
+    static func cached(_ image: UIImage) -> UIImage? {
+        invertedImages.object(forKey: image)
+    }
+
+    static let ciContext = CIContext()
+    static let invertedImages: NSCache<UIImage, UIImage> = {
+        let cache = NSCache<UIImage, UIImage>()
+        cache.totalCostLimit = 64 * 1024 * 1024
+        return cache
+    }()
+    
+    /// White music on black, for night mode.
+    static func inverted(_ image: UIImage) -> UIImage {
+        if let cached = invertedImages.object(forKey: image) { return cached }
+        guard let cgImage = image.cgImage else { return image }
+        let filter = CIFilter.colorInvert()
+        filter.inputImage = CIImage(cgImage: cgImage)
+        guard let output = filter.outputImage,
+              let result = ciContext.createCGImage(output, from: output.extent) else { return image }
+        let inverted = UIImage(cgImage: result, scale: image.scale, orientation: image.imageOrientation)
+        invertedImages.setObject(inverted, forKey: image, cost: cgImage.width * cgImage.height * 4)
+        return inverted
     }
 }

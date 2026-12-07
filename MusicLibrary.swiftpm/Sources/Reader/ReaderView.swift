@@ -99,6 +99,7 @@ struct ReaderView: View {
         .persistentSystemOverlays(.hidden)
         .preferredColorScheme(.dark)
         .onAppear {
+            Diagnostics.note("Opened reader: \(session.scores.count) score(s), \(session.pageCount) pages, page \(session.pageIndex + 1)")
             // Writing with the Pencil hides the bars, so they don't cover the music.
             annotation.onDrawingBegan = { [session] in
                 if session.chromeVisible && !session.isAnnotating {
@@ -114,7 +115,14 @@ struct ReaderView: View {
             // Close any keyboard still open behind the reader (e.g. from search).
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         }
+        .onChange(of: session.isAnnotating) { _, on in
+            Diagnostics.note(on ? "Marking: on" : "Marking: off")
+        }
+        .onChange(of: session.isPerformanceMode) { _, on in
+            Diagnostics.note(on ? "Performance mode: on" : "Performance mode: off")
+        }
         .onChange(of: session.headGestures) { _, on in
+            Diagnostics.note(on ? "Head turns: on" : "Head turns: off")
             if on {
                 headCamera.onTurn = { turn in handle(turn > 0 ? .next : .previous) }
                 Task {
@@ -137,6 +145,7 @@ struct ReaderView: View {
             jumpBack = nil
         }
         .onDisappear {
+            Diagnostics.note("Closed reader")
             headCamera.stop()
             UIApplication.shared.isIdleTimerDisabled = false
             session.saveProgress()

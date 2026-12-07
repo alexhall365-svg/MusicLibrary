@@ -258,7 +258,7 @@ final class CloudSync {
     /// Compares the library with the ledger and queues the differences.
     func scan() {
         guard let context = modelContainer?.mainContext, privateEngine != nil else { return }
-        let local = Self.localState(context: context)
+        let local = Diagnostics.measure("Sync check") { Self.localState(context: context) }
         let plan = SyncDiff.plan(local: local, ledger: ledger) { [weak self] library in
             !(self?.canEdit(library) ?? false)
         }
@@ -513,20 +513,18 @@ final class CloudSync {
     /// Bytes this person's iCloud holds for them: their library, any Choir
     /// Library they host, and their annotations. Choirs they joined count
     /// against the choir owner's iCloud, not theirs.
-    func iCloudBytesUsed() -> Int64 {
+    /// Adds up file sizes in the background: a big library has thousands of files.
+    func iCloudBytesUsed() async -> Int64 {
         guard let context = modelContainer?.mainContext else { return 0 }
         let scores = (try? context.fetch(FetchDescriptor<Score>())) ?? []
-        var total: Int64 = 0
-        for score in scores where score.cloudLibrary == nil || CloudLibrary.isHosted(score.cloudLibrary) {
-            total += Self.size(of: score.fileURL)
-        }
-        for page in AnnotationStore().allPages() {
-            total += Self.size(of: page.url)
-        }
-        for file in AnnotationStore().allExtraFiles() {
-            total += Self.size(of: file.url)
-        }
-        return total
+        let pdfs = scores.filter { $0.cloudLibrary == nil || CloudLibrary.isHosted($0.cloudLibrary) }.map(\.fileURL)
+        return await Task.detached(priority: .utility) {
+            var total: Int64 = 0
+            for url in pdfs { total += Self.size(of: url) }
+            for page in AnnotationStore().allPages() { total += Self.size(of: page.url) }
+            for file in AnnotationStore().allExtraFiles() { total += Self.size(of: file.url) }
+            return total
+        }.value
     }
 
     func bytesUsed(byChoir library: String) -> Int64 {
@@ -535,7 +533,7 @@ final class CloudSync {
         return scores.filter { $0.cloudLibrary == library }.reduce(0) { $0 + Self.size(of: $1.fileURL) }
     }
 
-    private static func size(of url: URL) -> Int64 {
+    nonisolated private static func size(of url: URL) -> Int64 {
         Int64((try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
     }
 }
@@ -569,7 +567,9 @@ extension CloudSync: CKSyncEngineDelegate {
 
         case .fetchedRecordZoneChanges(let changes):
             note("\(scopeName(scope)): received \(changes.modifications.count) changed, \(changes.deletions.count) deleted")
-            applyFetched(changes, scope: scope)
+            Diagnostics.measure("Applying \(changes.modifications.count) changes from iCloud") {
+                applyFetched(changes, scope: scope)
+            }
 
         case .sentDatabaseChanges(let sent):
             note("\(scopeName(scope)): zones saved \(sent.savedZones.map(\.zoneID.zoneName)), failed \(sent.failedZoneSaves.count)")

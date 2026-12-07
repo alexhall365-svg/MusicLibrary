@@ -22,10 +22,54 @@ enum PageEditing {
     }
 
     /// Returns the new index of each original page, for the reader to follow.
+    /// The PDF and markings are rewritten in the background, so the app never
+    /// stops responding however long the score is.
     @discardableResult
-    static func apply(_ edits: [PageEdit], to score: Score, context: ModelContext) throws -> (Int) -> Int {
+    static func apply(_ edits: [PageEdit], to score: Score, context: ModelContext) async throws -> (Int) -> Int {
         guard !edits.isEmpty else { throw EditError.noPages }
-        guard let original = PDFDocument(url: score.fileURL) else { throw EditError.unreadable }
+        let url = score.fileURL
+        let scoreID = score.id
+        Diagnostics.note("Editing pages: \(edits.count) pages")
+        defer { Diagnostics.note("Editing pages finished") }
+        let rewritten = try await Task.detached(priority: .userInitiated) {
+            try rewrite(edits, url: url, scoreID: scoreID)
+        }.value
+        let originalCount = rewritten.originalCount
+        let mapPage = { (old: Int) in PageArrangement.newIndex(of: old, in: edits, originalCount: originalCount) }
+        // The score may have been deleted meanwhile (e.g. by sync).
+        guard score.modelContext != nil else { return mapPage }
+
+        // 3. Everything else that points at pages.
+        var metadata = score.metadata
+        if !metadata.contents.isEmpty {
+            metadata.contents = metadata.contents.map { item in
+                var item = item
+                if item.page > 0 { item.page = mapPage(item.page - 1) + 1 }
+                return item
+            }
+            score.metadata = metadata
+        }
+        for entry in score.setlistEntries ?? [] {
+            if let start = entry.startPage, start > 0 { entry.startPage = mapPage(start - 1) + 1 }
+        }
+        score.lastPageIndex = mapPage(score.lastPageIndex)
+        score.pageCount = rewritten.newCount
+        score.contentHash = rewritten.hash ?? score.contentHash
+        score.extractedText = nil
+
+        ThumbnailCache.shared.remove(score.id)
+        PageImageStore.shared.remove(scoreID: score.id)
+        PageRenderer.forgetMargins(scoreID: score.id)
+        try? context.save()
+        return mapPage
+    }
+
+    /// Writes the edited PDF in place of the old one and moves the markings.
+    /// Runs off the main thread.
+    nonisolated private static func rewrite(
+        _ edits: [PageEdit], url: URL, scoreID: UUID
+    ) throws -> (originalCount: Int, newCount: Int, hash: String?) {
+        guard let original = PDFDocument(url: url) else { throw EditError.unreadable }
         let originalCount = original.pageCount
         let mapPage = { (old: Int) in PageArrangement.newIndex(of: old, in: edits, originalCount: originalCount) }
 
@@ -48,47 +92,24 @@ enum PageEditing {
             edited.insert(page, at: position)
         }
         guard edited.pageCount == edits.count else { throw EditError.writeFailed }
-        let temporary = score.fileURL.deletingLastPathComponent()
+        let temporary = url.deletingLastPathComponent()
             .appendingPathComponent(".editing-\(UUID().uuidString).pdf")
         guard edited.write(to: temporary) else { throw EditError.writeFailed }
         do {
-            _ = try FileManager.default.replaceItemAt(score.fileURL, withItemAt: temporary)
+            _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)
         } catch {
             try? FileManager.default.removeItem(at: temporary)
             throw EditError.writeFailed
         }
 
         // 2. Markings follow their pages.
-        moveMarkings(scoreID: score.id, edits: edits, sizes: sizes, mapPage: mapPage)
-
-        // 3. Everything else that points at pages.
-        var metadata = score.metadata
-        if !metadata.contents.isEmpty {
-            metadata.contents = metadata.contents.map { item in
-                var item = item
-                if item.page > 0 { item.page = mapPage(item.page - 1) + 1 }
-                return item
-            }
-            score.metadata = metadata
-        }
-        for entry in score.setlistEntries ?? [] {
-            if let start = entry.startPage, start > 0 { entry.startPage = mapPage(start - 1) + 1 }
-        }
-        score.lastPageIndex = mapPage(score.lastPageIndex)
-        score.pageCount = edited.pageCount
-        score.contentHash = (try? FileHasher.sha256(of: score.fileURL)) ?? score.contentHash
-        score.extractedText = nil
-
-        ThumbnailCache.shared.remove(score.id)
-        PageImageStore.shared.remove(scoreID: score.id)
-        PageRenderer.forgetMargins(scoreID: score.id)
-        try? context.save()
-        return mapPage
+        moveMarkings(scoreID: scoreID, edits: edits, sizes: sizes, mapPage: mapPage)
+        return (originalCount, edits.count, try? FileHasher.sha256(of: url))
     }
 
     /// Rewrites your drawings, stamps, text and links (and the layer list's
     /// bookmarks) at their pages' new positions, turned and shifted to match.
-    private static func moveMarkings(scoreID: UUID, edits: [PageEdit], sizes: [Int: CGSize], mapPage: (Int) -> Int) {
+    nonisolated private static func moveMarkings(scoreID: UUID, edits: [PageEdit], sizes: [Int: CGSize], mapPage: (Int) -> Int) {
         let store = AnnotationStore()
         let originalPages = Set(sizes.keys)
         var drawings: [Int: PKDrawing] = [:]

@@ -138,15 +138,18 @@ struct PageEditorView: View {
     }
 
     private func save() {
+        guard !saving else { return }
         saving = true
-        do {
-            let mapPage = try PageEditing.apply(edits, to: score, context: modelContext)
-            onSaved?(mapPage)
-            dismiss()
-        } catch {
-            errorMessage = error.localizedDescription
+        Task {
+            do {
+                let mapPage = try await PageEditing.apply(edits, to: score, context: modelContext)
+                onSaved?(mapPage)
+                dismiss()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            saving = false
         }
-        saving = false
     }
 }
 

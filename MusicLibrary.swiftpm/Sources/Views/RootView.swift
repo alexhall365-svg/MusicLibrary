@@ -39,6 +39,9 @@ struct RootView: View {
                 detail
             }
             .id(selection)
+            .onChange(of: selection) { _, item in
+                Diagnostics.note("Sidebar: \(item.map(Self.diagnosticName) ?? "none")")
+            }
             .modifier(StatusOverlays(enabled: overlaysInDetail))
         }
         .fullScreenCover(item: $appState.readerRequest) { request in
@@ -94,6 +97,23 @@ struct RootView: View {
     }
 
     @ViewBuilder
+    /// The kind of page, without names, for the diagnostics trail.
+    private static func diagnosticName(_ item: SidebarItem) -> String {
+        switch item {
+        case .allScores: return "All Scores"
+        case .needsDetails: return "Needs Details"
+        case .collections: return "Collections"
+        case .browse(let kind): return "Browse \(kind.rawValue)"
+        case .setlist: return "a setlist"
+        case .choir: return "group music"
+        case .labelling: return "Auto-Label"
+        case .duplicates: return "Find Duplicates"
+        case .settings: return "Settings"
+        case .sync: return "iCloud & Groups"
+        case .pro: return "Pro"
+        }
+    }
+
     private var detail: some View {
         switch selection {
         case .allScores, .none:

@@ -84,7 +84,7 @@ struct SyncSettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .task {
                 _ = await sync.currentUserID()
-                bytesUsed = sync.iCloudBytesUsed()
+                bytesUsed = await sync.iCloudBytesUsed()
                 counts = sync.personalScoreCounts()
             }
             .onChange(of: sync.pendingChanges) { _, _ in counts = sync.personalScoreCounts() }

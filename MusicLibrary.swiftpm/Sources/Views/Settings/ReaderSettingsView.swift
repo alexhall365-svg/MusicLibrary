@@ -63,9 +63,50 @@ struct ReaderSettingsView: View {
                 } footer: {
                     Text("Bluetooth page-turner pedals work when set to send arrow or page keys (most do by default).")
                 }
+
+                ProblemReportsSection()
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
         }
+    }
+}
+
+/// Share what the app recorded about freezes and crashes, to help fix them.
+private struct ProblemReportsSection: View {
+    @State private var files: [URL] = []
+    @State private var problems = 0
+
+    var body: some View {
+        Section {
+            if files.isEmpty {
+                Text("Nothing recorded")
+                    .foregroundStyle(.secondary)
+            } else {
+                ShareLink(items: files) {
+                    Label(problems == 0 ? "Share Recent Activity" : "Share \(problems) Problem Report\(problems == 1 ? "" : "s")",
+                          systemImage: "square.and.arrow.up")
+                }
+                if problems > 0 {
+                    Button("Clear Problem Reports", role: .destructive) {
+                        Diagnostics.shared.clear()
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(300))
+                            refresh()
+                        }
+                    }
+                }
+            }
+        } header: {
+            Text("Problem Reports")
+        } footer: {
+            Text("If the app stops responding or closes unexpectedly, it notes what it was doing (never your music or names) on this device. Share the reports with the developer to help fix it.")
+        }
+        .task { refresh() }
+    }
+
+    private func refresh() {
+        files = Diagnostics.shared.filesToShare()
+        problems = Diagnostics.shared.problemCount()
     }
 }

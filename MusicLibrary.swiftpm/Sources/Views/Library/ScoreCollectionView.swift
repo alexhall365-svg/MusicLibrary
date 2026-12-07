@@ -199,7 +199,7 @@ struct ScoreCollectionView: View {
                 ContentUnavailableView.search(text: searchText)
             }
         } else if isGrouped {
-            let groups = LibraryFilter.groupedByComposer(visible)
+            let groups = Diagnostics.measure("Grouping by composer") { LibraryFilter.groupedByComposer(visible) }
             if layoutRaw == "list" { groupedList(groups) } else { groupedGrid(groups) }
         } else if layoutRaw == "list" {
             list(visible)
