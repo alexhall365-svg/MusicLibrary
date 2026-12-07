@@ -103,5 +103,64 @@ def main():
     print("=" * 70)
 
 
+def frames(node, depth=0, out=None, limit=40):
+    """Flattens an Apple diagnostic call-stack tree (heaviest path first)."""
+    if out is None:
+        out = []
+    if len(out) >= limit or not node:
+        return out
+    for frame in node if isinstance(node, list) else [node]:
+        name = frame.get("symbolName") or frame.get("rawFrame") or "?"
+        binary = frame.get("binaryName") or ""
+        loc = frame.get("fileName") or ""
+        line = frame.get("lineNumber")
+        out.append(f"{'  ' * min(depth, 20)}{binary} {name} {loc}{':' + str(line) if line else ''}")
+        subs = frame.get("subFrames") or []
+        if subs:
+            frames(sorted(subs, key=lambda f: -(f.get("sampleCount") or 0))[:1], depth + 1, out, limit)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def hangs():
+    """Hang and other diagnostic signatures Apple collected for recent builds
+    (from devices that share analytics), with the heaviest stack of each."""
+    bundle = os.environ["APP_BUNDLE_ID"]
+    app_id = get("/v1/apps", {"filter[bundleId]": bundle})["data"][0]["id"]
+    builds = get("/v1/builds", {"filter[app]": app_id, "sort": "-uploadedDate", "limit": 8})["data"]
+    for build in builds:
+        version = build["attributes"].get("version")
+        for kind in ("HANGS", "DISK_WRITES", "LAUNCHES"):
+            try:
+                sigs = get(f"/v1/builds/{build['id']}/diagnosticSignatures",
+                           {"filter[diagnosticType]": kind, "limit": 5})["data"]
+            except Exception:
+                continue
+            for sig in sigs:
+                a = sig.get("attributes", {})
+                print("=" * 70)
+                print(f"build {version}  {kind}  weight={a.get('weight')}  signature={a.get('signature')}")
+                try:
+                    logs = get(f"/v1/diagnosticSignatures/{sig['id']}/logs", {"limit": 2})
+                except Exception:
+                    continue
+                for product in logs.get("productData", []):
+                    for log in product.get("diagnosticLogs", [])[:1]:
+                        meta = log.get("diagnosticMetaData", {})
+                        print(f"  device={meta.get('deviceType')} os={meta.get('osVersion')} "
+                              f"duration={meta.get('hangDuration') or meta.get('duration')}")
+                        for tree in log.get("callStackTree", {}).get("callStacks", [])[:1]:
+                            for line in frames(tree.get("callStackRootFrames", [])):
+                                print("    " + line)
+        print(f"(checked build {version})")
+
+
 if __name__ == "__main__":
     main()
+    print()
+    print("HANG AND DIAGNOSTIC REPORTS")
+    try:
+        hangs()
+    except Exception as error:
+        print(f"Couldn't read diagnostics: {error}")
