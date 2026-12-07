@@ -22,6 +22,8 @@ struct LibraryPaths: Sendable {
     var scoresDirectory: URL { root.appendingPathComponent("Scores", isDirectory: true) }
     var annotationsDirectory: URL { root.appendingPathComponent("Annotations", isDirectory: true) }
     var thumbnailsDirectory: URL { cachesRoot.appendingPathComponent("Thumbnails", isDirectory: true) }
+    /// Where each score's page margins are remembered, so they're found only once.
+    var pageMarginsDirectory: URL { cachesRoot.appendingPathComponent("PageMargins", isDirectory: true) }
     var exportsDirectory: URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("Exports", isDirectory: true)
     }

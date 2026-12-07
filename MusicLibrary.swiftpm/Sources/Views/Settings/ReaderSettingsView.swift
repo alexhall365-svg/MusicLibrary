@@ -1,0 +1,60 @@
+import SwiftUI
+
+/// App settings: how the reader looks and behaves.
+struct ReaderSettingsView: View {
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage(ReaderSettings.animateTurnsKey) private var animateTurns = true
+    @AppStorage(ReaderSettings.trimMarginsKey) private var trimMargins = true
+    @AppStorage(ReaderSettings.halfTurnsKey) private var halfTurns = false
+    @AppStorage(ReaderSettings.pencilWritesKey) private var pencilWrites = true
+    @AppStorage(ReaderSettings.appearanceKey) private var appearance = PageAppearance.normal.rawValue
+
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Toggle("Fill the Screen", isOn: $trimMargins)
+                    Toggle("Page-Turn Animation", isOn: $animateTurns)
+                    Toggle("Half-Page Turns", isOn: $halfTurns)
+                    Picker("Page Colour", selection: $appearance) {
+                        ForEach(PageAppearance.allCases) { option in
+                            Label(option.label, systemImage: option.systemImage).tag(option.rawValue)
+                        }
+                    }
+                } header: {
+                    Text("Reading")
+                } footer: {
+                    Text("Fill the Screen trims the white margins so the music is as large as possible. A single page on a landscape screen is always shown whole. Half-Page Turns show the top of the next page first, so you can read ahead. Page Colour and these options are also in the reader's \u{22EF} menu.")
+                }
+
+                if isPad {
+                    Section {
+                        Toggle("Write with Apple Pencil Straight Away", isOn: $pencilWrites)
+                    } header: {
+                        Text("Apple Pencil")
+                    } footer: {
+                        Text("Pick up your Pencil and write on the page, without tapping the pencil button first. Fingers still turn pages. The pencil button is still there for choosing pens and writing with a finger. Performance mode locks the page, so nothing is written by accident. Double-tap or squeeze the Pencil to switch to the eraser (or to your previous pen, depending on Settings > Apple Pencil).")
+                    }
+                }
+
+                Section {
+                    LabeledContent("Next Page", value: "→  ↓  Space  Page Down")
+                    LabeledContent("Previous Page", value: "←  ↑  Page Up")
+                } header: {
+                    Text("Keyboards and Pedals")
+                } footer: {
+                    Text("Bluetooth page-turner pedals work when set to send arrow or page keys (most do by default).")
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+}

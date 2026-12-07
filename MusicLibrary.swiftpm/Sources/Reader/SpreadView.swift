@@ -5,12 +5,25 @@ enum ReaderGesture {
     case previous, next, toggleControls
 }
 
+/// What the reader shows: which pages, how they look, and how input behaves.
+struct SpreadState: Equatable {
+    var pages: [Int]
+    /// The next page, half shown (half-page turns).
+    var peekPage: Int?
+    var annotating: Bool
+    /// Apple Pencil draws straight away, without the pencil button.
+    var pencilWrites: Bool
+    var trimMargins: Bool
+    var appearance: PageAppearance
+    var animateTurns: Bool
+    var turnedForward: Bool
+}
+
 /// Shows one page, or two side by side, with pinch-to-zoom, and reports page
-/// turn taps and swipes. Pre-renders the pages around the current ones.
+/// turn taps, swipes and keys. Pre-renders the pages around the current ones.
 struct SpreadView: UIViewRepresentable {
     let renderer: PageRenderer
-    let pages: [Int]
-    let annotating: Bool
+    let state: SpreadState
     let controller: AnnotationController
     /// Passed so SwiftUI updates the view when the tool changes.
     let toolKey: String
@@ -24,7 +37,7 @@ struct SpreadView: UIViewRepresentable {
     func updateUIView(_ view: ZoomableSpreadView, context: Context) {
         view.onGesture = onGesture
         view.accessibilityValue = pageDescription
-        view.configure(renderer: renderer, pages: pages, annotating: annotating, controller: controller)
+        view.configure(renderer: renderer, state: state, controller: controller)
     }
 
     static func dismantleUIView(_ view: ZoomableSpreadView, coordinator: ()) {
@@ -35,14 +48,16 @@ struct SpreadView: UIViewRepresentable {
 /// A zoomable host for the pages. Taps on the left or right third turn the page,
 /// the middle shows or hides the controls; swipes turn pages when not zoomed.
 /// When zoomed, one finger pans (two while annotating, so the pen can draw).
-final class ZoomableSpreadView: UIView, UIScrollViewDelegate {
+/// Keyboards and Bluetooth page-turner pedals (arrow, space and page keys) turn
+/// pages too.
+final class ZoomableSpreadView: UIView, UIScrollViewDelegate, UIPencilInteractionDelegate {
     var onGesture: ((ReaderGesture) -> Void)?
 
     private let scrollView = UIScrollView()
     private let container = SpreadContainerView()
     private var renderer: PageRenderer?
-    private var pages: [Int] = []
-    private var annotating = false
+    private var state: SpreadState?
+    private weak var controller: AnnotationController?
     private var lastSize: CGSize = .zero
 
     private lazy var tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
@@ -55,6 +70,11 @@ final class ZoomableSpreadView: UIView, UIScrollViewDelegate {
         let swipe = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipe(_:)))
         swipe.direction = .right
         return swipe
+    }()
+    private lazy var pencilInteraction: UIPencilInteraction = {
+        let interaction = UIPencilInteraction()
+        interaction.delegate = self
+        return interaction
     }()
 
     override init(frame: CGRect) {
@@ -74,6 +94,7 @@ final class ZoomableSpreadView: UIView, UIScrollViewDelegate {
         addGestureRecognizer(tap)
         addGestureRecognizer(swipeLeft)
         addGestureRecognizer(swipeRight)
+        addInteraction(pencilInteraction)
 
         isAccessibilityElement = true
         accessibilityLabel = "Score"
@@ -89,16 +110,30 @@ final class ZoomableSpreadView: UIView, UIScrollViewDelegate {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func configure(renderer: PageRenderer, pages: [Int], annotating: Bool, controller: AnnotationController) {
-        if renderer !== self.renderer || pages != self.pages {
+    func configure(renderer: PageRenderer, state: SpreadState, controller: AnnotationController) {
+        let old = self.state
+        let pagesChanged = renderer !== self.renderer || state.pages != old?.pages || state.peekPage != old?.peekPage
+        if pagesChanged {
             resetZoom()
+            if let old, state.animateTurns, !state.annotating {
+                if old.peekPage != nil || state.peekPage != nil {
+                    crossFade()
+                } else {
+                    animateTurn(forward: state.turnedForward)
+                }
+            }
         }
         self.renderer = renderer
-        self.pages = pages
-        self.annotating = annotating
-        container.configure(renderer: renderer, pages: pages, annotating: annotating, controller: controller)
-        tap.isEnabled = !annotating
-        scrollView.panGestureRecognizer.minimumNumberOfTouches = annotating ? 2 : 1
+        self.state = state
+        self.controller = controller
+        container.configure(renderer: renderer, state: state, controller: controller)
+        tap.isEnabled = !state.annotating
+        scrollView.panGestureRecognizer.minimumNumberOfTouches = state.annotating ? 2 : 1
+        // While the Pencil can write, only fingers (and a trackpad) turn pages.
+        let fingers = [UITouch.TouchType.direct, .indirectPointer].map { NSNumber(value: $0.rawValue) }
+        let everything = [UITouch.TouchType.direct, .indirectPointer, .pencil].map { NSNumber(value: $0.rawValue) }
+        let allowed = state.pencilWrites ? fingers : everything
+        for gesture in [tap, swipeLeft, swipeRight] { gesture.allowedTouchTypes = allowed }
         updateGestures()
     }
 
@@ -114,6 +149,44 @@ final class ZoomableSpreadView: UIView, UIScrollViewDelegate {
             resetZoom()
             container.frame = CGRect(origin: .zero, size: bounds.size)
             scrollView.contentSize = bounds.size
+        }
+    }
+
+    // MARK: Page-turn animation
+
+    /// A quick page turn: the old page swings away from its spine, revealing the new one.
+    private func animateTurn(forward: Bool) {
+        guard window != nil, bounds.width > 0,
+              let snapshot = container.snapshotView(afterScreenUpdates: false) else { return }
+        let frame = bounds
+        addSubview(snapshot)
+        snapshot.layer.anchorPoint = CGPoint(x: forward ? 0 : 1, y: 0.5)
+        snapshot.bounds = CGRect(origin: .zero, size: frame.size)
+        snapshot.layer.position = CGPoint(x: forward ? frame.minX : frame.maxX, y: frame.midY)
+        let shade = UIView(frame: snapshot.bounds)
+        shade.backgroundColor = .black
+        shade.alpha = 0
+        snapshot.addSubview(shade)
+
+        var perspective = CATransform3DIdentity
+        perspective.m34 = -1 / 2600
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseIn, .allowUserInteraction]) {
+            snapshot.layer.transform = CATransform3DRotate(perspective, forward ? -.pi / 2 : .pi / 2, 0, 1, 0)
+            shade.alpha = 0.3
+        } completion: { _ in
+            snapshot.removeFromSuperview()
+        }
+    }
+
+    /// Half-page turns change half the screen, so they fade instead.
+    private func crossFade() {
+        guard window != nil, let snapshot = container.snapshotView(afterScreenUpdates: false) else { return }
+        snapshot.frame = bounds
+        addSubview(snapshot)
+        UIView.animate(withDuration: 0.15, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+            snapshot.alpha = 0
+        } completion: { _ in
+            snapshot.removeFromSuperview()
         }
     }
 
@@ -143,6 +216,7 @@ final class ZoomableSpreadView: UIView, UIScrollViewDelegate {
     private var isZoomed: Bool { scrollView.zoomScale > 1.01 }
 
     private func updateGestures() {
+        let annotating = state?.annotating ?? false
         scrollView.isScrollEnabled = isZoomed
         swipeLeft.isEnabled = !isZoomed && !annotating
         swipeRight.isEnabled = !isZoomed && !annotating
@@ -152,6 +226,7 @@ final class ZoomableSpreadView: UIView, UIScrollViewDelegate {
 
     @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
         guard bounds.width > 0 else { return }
+        claimKeyboard()
         let x = gesture.location(in: self).x / bounds.width
         if x < 0.3 {
             onGesture?(.previous)
@@ -163,28 +238,91 @@ final class ZoomableSpreadView: UIView, UIScrollViewDelegate {
     }
 
     @objc private func handleSwipe(_ gesture: UISwipeGestureRecognizer) {
+        claimKeyboard()
         onGesture?(gesture.direction == .left ? .next : .previous)
+    }
+
+    // MARK: Keyboard and pedals
+
+    override var canBecomeFirstResponder: Bool { true }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil {
+            DispatchQueue.main.async { [weak self] in self?.claimKeyboard() }
+        }
+    }
+
+    private func claimKeyboard() {
+        if window != nil && !isFirstResponder { becomeFirstResponder() }
+    }
+
+    override var keyCommands: [UIKeyCommand]? {
+        let next = #selector(nextFromKeyboard)
+        let previous = #selector(previousFromKeyboard)
+        let commands = [
+            UIKeyCommand(title: "Next Page", action: next, input: UIKeyCommand.inputRightArrow),
+            UIKeyCommand(title: "Previous Page", action: previous, input: UIKeyCommand.inputLeftArrow),
+            UIKeyCommand(input: UIKeyCommand.inputDownArrow, modifierFlags: [], action: next),
+            UIKeyCommand(input: UIKeyCommand.inputUpArrow, modifierFlags: [], action: previous),
+            UIKeyCommand(input: UIKeyCommand.inputPageDown, modifierFlags: [], action: next),
+            UIKeyCommand(input: UIKeyCommand.inputPageUp, modifierFlags: [], action: previous),
+            UIKeyCommand(input: " ", modifierFlags: [], action: next),
+            UIKeyCommand(input: " ", modifierFlags: .shift, action: previous),
+        ]
+        commands.forEach { $0.wantsPriorityOverSystemBehavior = true }
+        return commands
+    }
+
+    @objc private func nextFromKeyboard() { onGesture?(.next) }
+    @objc private func previousFromKeyboard() { onGesture?(.previous) }
+
+    // MARK: Apple Pencil double-tap and squeeze
+
+    private var pencilCanDraw: Bool { (state?.annotating ?? false) || (state?.pencilWrites ?? false) }
+
+    func pencilInteractionDidTap(_ interaction: UIPencilInteraction) {
+        guard pencilCanDraw else { return }
+        controller?.pencilShortcut(UIPencilInteraction.preferredTapAction)
+    }
+
+    @available(iOS 17.5, *)
+    func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) {
+        guard pencilCanDraw, squeeze.phase == .ended else { return }
+        controller?.pencilShortcut(UIPencilInteraction.preferredSqueezeAction)
     }
 }
 
 final class SpreadContainerView: UIView {
     private var pageViews: [ScorePageView] = []
+    /// The next page's top half, during a half-page turn.
+    private var peekView: ScorePageView?
+    private let divider = UIView()
     private var renderer: PageRenderer?
     private var pages: [Int] = []
+    private var trimMargins = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
+        divider.backgroundColor = UIColor.systemGray
+        divider.layer.shadowColor = UIColor.black.cgColor
+        divider.layer.shadowOpacity = 0.35
+        divider.layer.shadowRadius = 3
+        divider.layer.shadowOffset = .zero
+        divider.isHidden = true
+        addSubview(divider)
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func configure(renderer: PageRenderer, pages: [Int], annotating: Bool, controller: AnnotationController) {
+    func configure(renderer: PageRenderer, state: SpreadState, controller: AnnotationController) {
+        let pages = state.pages
         while pageViews.count < pages.count {
             let view = ScorePageView()
-            addSubview(view)
+            insertSubview(view, belowSubview: divider)
             pageViews.append(view)
         }
         while pageViews.count > pages.count {
@@ -192,6 +330,7 @@ final class SpreadContainerView: UIView {
             view.flushSave()
             view.removeFromSuperview()
         }
+        let peeking = state.peekPage != nil && pages.count == 1
         for (index, (view, page)) in zip(pageViews, pages).enumerated() {
             view.annotationController = controller
             if pages.count == 2 {
@@ -199,24 +338,57 @@ final class SpreadContainerView: UIView {
             } else {
                 view.alignment = .center
             }
+            view.trimMargins = state.trimMargins
+            view.appearance = state.appearance
+            view.band = peeking ? .bottom : .full
             view.configure(renderer: renderer, pageIndex: page)
-            view.setAnnotating(annotating, tool: controller.pkTool, fingerDrawing: controller.fingerDrawing)
+            view.setAnnotating(state.annotating, pencilWrites: state.pencilWrites,
+                               tool: controller.pkTool, fingerDrawing: controller.fingerDrawing)
         }
-        let changed = renderer !== self.renderer || pages != self.pages
-        renderer.setVisiblePages(pages)
+        configurePeek(state: state, peeking: peeking, renderer: renderer, controller: controller)
+
+        let changed = renderer !== self.renderer || pages != self.pages || state.trimMargins != trimMargins
+        renderer.setVisiblePages(pages + (state.peekPage.map { [$0] } ?? []))
         self.renderer = renderer
         self.pages = pages
+        self.trimMargins = state.trimMargins
         setNeedsLayout()
         if changed { prefetchNeighbours() }
     }
 
+    private func configurePeek(state: SpreadState, peeking: Bool, renderer: PageRenderer, controller: AnnotationController) {
+        guard peeking, let page = state.peekPage else {
+            peekView?.flushSave()
+            peekView?.removeFromSuperview()
+            peekView = nil
+            divider.isHidden = true
+            return
+        }
+        let view = peekView ?? {
+            let view = ScorePageView()
+            insertSubview(view, belowSubview: divider)
+            peekView = view
+            return view
+        }()
+        view.annotationController = controller
+        view.alignment = .center
+        view.trimMargins = state.trimMargins
+        view.appearance = state.appearance
+        view.band = .top
+        view.configure(renderer: renderer, pageIndex: page)
+        view.setAnnotating(false, tool: controller.pkTool, fingerDrawing: false)
+        divider.isHidden = false
+    }
+
     func flushAll() {
         pageViews.forEach { $0.flushSave() }
+        peekView?.flushSave()
     }
 
     /// Lets the pages render sharper images while zoomed in.
     func setZoomScale(_ scale: CGFloat) {
         pageViews.forEach { $0.zoomScale = scale }
+        peekView?.zoomScale = scale
     }
 
     override func layoutSubviews() {
@@ -226,17 +398,19 @@ final class SpreadContainerView: UIView {
         for (index, view) in pageViews.enumerated() {
             view.frame = CGRect(x: CGFloat(index) * width, y: 0, width: width, height: bounds.height)
         }
+        peekView?.frame = bounds
+        divider.frame = CGRect(x: 0, y: (bounds.height / 2).rounded() - 1, width: bounds.width, height: 2)
         prefetchNeighbours()
     }
 
     private var lastPrefetchKey: String?
 
     /// Renders the next three spreads and the previous one in the background
-    /// (from the saved pages on disk when they're there).
+    /// (from the saved pages on disk when they're there), after finding their margins.
     private func prefetchNeighbours() {
         guard let renderer, let first = pages.first, bounds.width > 0, bounds.height > 0 else { return }
         let perSpread = max(pages.count, 1)
-        let key = "\(ObjectIdentifier(renderer).hashValue)-\(first)-\(perSpread)-\(bounds.size)"
+        let key = "\(ObjectIdentifier(renderer).hashValue)-\(first)-\(perSpread)-\(bounds.size)-\(trimMargins)"
         guard key != lastPrefetchKey else { return }
         lastPrefetchKey = key
 
@@ -244,10 +418,24 @@ final class SpreadContainerView: UIView {
         let scale = traitCollection.displayScale
         let ahead = Array((first + perSpread)..<(first + perSpread * (PageRenderer.spreadsAhead + 1)))
         let behind = Array(max(0, first - perSpread)..<first)
-        for page in ahead + behind where page < renderer.pageCount {
-            let size = renderer.pageSize(page)
-            let fit = min(slot.width / max(size.width, 1), slot.height / max(size.height, 1))
-            renderer.prefetch(page: page, pixelWidth: PageRenderer.bucket(size.width * fit * scale))
+        let neighbours = (ahead + behind).filter { $0 < renderer.pageCount }
+        let trim = trimMargins
+        let render = { [weak renderer] in
+            guard let renderer else { return }
+            for page in neighbours {
+                let size = renderer.pageSize(page)
+                let trims = trim && PageFit.shouldTrim(pageSize: size, in: slot)
+                let frame = PageFit.pageFrame(pageSize: size, visible: trims ? renderer.printedArea(page) : nil, in: slot)
+                renderer.prefetch(page: page, pixelWidth: PageRenderer.bucket(min(frame.width * scale, 3072)))
+            }
+        }
+        if trim {
+            // Margins first (quick), so the pages are rendered at the size they'll show.
+            renderer.measureMargins(pages + neighbours, completion: render)
+            // Already measured: measureMargins doesn't call back, so render now.
+            if neighbours.allSatisfy(renderer.hasMeasuredMargins) { render() }
+        } else {
+            render()
         }
     }
 }

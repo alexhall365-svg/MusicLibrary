@@ -52,7 +52,13 @@ enum InkColor: String, CaseIterable, Identifiable {
 /// The current annotation tool, shared by the toolbar and the page views.
 @Observable
 final class AnnotationController {
-    var tool: AnnotationTool = .pen
+    var tool: AnnotationTool = .pen {
+        didSet { if tool != oldValue { previousTool = oldValue } }
+    }
+    /// The tool before the current one, for the Pencil's "switch to previous tool".
+    @ObservationIgnored private var previousTool: AnnotationTool = .eraser
+    /// Called when the Pencil (or a finger, while annotating) starts a mark.
+    @ObservationIgnored var onDrawingBegan: (() -> Void)?
     var penColor: InkColor = .black
     var highlighterColor: InkColor = .yellow
     /// When off, the system setting decides (usually Apple Pencil only on iPad).
@@ -75,6 +81,19 @@ final class AnnotationController {
     /// Changes whenever anything affecting the page views changes.
     var configurationKey: String {
         "\(tool.rawValue)-\(penColor.rawValue)-\(highlighterColor.rawValue)-\(fingerDrawing)"
+    }
+
+    /// Double-tap or squeeze on Apple Pencil: follows the choice in the system's
+    /// Apple Pencil settings (switch to the eraser, or to the previous tool).
+    func pencilShortcut(_ action: UIPencilPreferredAction) {
+        switch action {
+        case .ignore:
+            return
+        case .switchPrevious:
+            tool = previousTool
+        default:
+            tool = tool == .eraser ? (previousTool == .eraser ? .pen : previousTool) : .eraser
+        }
     }
 
     func undo() { activeCanvas?.undoManager?.undo() }

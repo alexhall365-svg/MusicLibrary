@@ -14,6 +14,7 @@ struct SidebarView: View {
     @State private var setlistToDelete: Setlist?
     @State private var showingPaywall = false
     @State private var showingSync = false
+    @State private var showingSettings = false
     @State private var newListLibrary: String?
     @Environment(AppState.self) private var appState
     @Environment(CloudSync.self) private var sync
@@ -80,6 +81,11 @@ struct SidebarView: View {
 
             Section("Tools") {
                 Button {
+                    showingSettings = true
+                } label: {
+                    Label("Settings", systemImage: "gearshape")
+                }
+                Button {
                     showingSync = true
                 } label: {
                     Label {
@@ -105,6 +111,7 @@ struct SidebarView: View {
         .navigationTitle(AppConfig.displayName)
         .sheet(isPresented: $showingPaywall) { PaywallView() }
         .sheet(isPresented: $showingSync) { SyncSettingsView() }
+        .sheet(isPresented: $showingSettings) { ReaderSettingsView() }
         .refreshable { await sync.syncNow() }
         .alert("New Group List", isPresented: Binding(
             get: { newListLibrary != nil }, set: { if !$0 { newListLibrary = nil } })

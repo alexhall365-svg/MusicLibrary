@@ -126,6 +126,114 @@ final class PageRenderer: @unchecked Sendable {
         }
     }
 
+    // MARK: - Margins
+
+    private let marginQueue = DispatchQueue(label: "PageRenderer.margins", qos: .userInitiated)
+    private var marginDocument: PDFDocument?
+    /// The printed part of each measured page, as a fraction of the page
+    /// (`CGRect.null` when there's nothing to trim). Guarded by `lock`.
+    private var printedFractions: [Int: CGRect] = [:]
+    private var marginsLoaded = false
+
+    /// The printed part of the page in page points, or nil when it hasn't been
+    /// measured yet or the page has no margins worth trimming.
+    func printedArea(_ page: Int) -> CGRect? {
+        lock.lock()
+        let fraction = printedFractions[page]
+        lock.unlock()
+        guard let fraction, !fraction.isNull else { return nil }
+        let size = pageSize(page)
+        return CGRect(
+            x: fraction.minX * size.width, y: fraction.minY * size.height,
+            width: fraction.width * size.width, height: fraction.height * size.height)
+    }
+
+    func hasMeasuredMargins(_ page: Int) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return printedFractions[page] != nil
+    }
+
+    /// Finds the margins of these pages in the background (from a tiny picture of
+    /// each), remembering them on disk. `completion` runs on the main thread if any
+    /// page was newly measured.
+    func measureMargins(_ pages: [Int], completion: @escaping () -> Void) {
+        marginQueue.async { [weak self] in
+            guard let self else { return }
+            self.loadMarginsIfNeeded()
+            var measured = false
+            for page in pages where page >= 0 && page < self.pageCount && !self.hasMeasuredMargins(page) {
+                if self.marginDocument == nil { self.marginDocument = PDFDocument(url: self.url) }
+                guard let pdfPage = self.marginDocument?.page(at: page) else { continue }
+                let fraction = autoreleasepool { Self.printedFraction(of: pdfPage) } ?? .null
+                self.lock.lock()
+                self.printedFractions[page] = fraction
+                self.lock.unlock()
+                measured = true
+            }
+            guard measured else { return }
+            self.saveMargins()
+            DispatchQueue.main.async(execute: completion)
+        }
+    }
+
+    private var marginsFile: URL {
+        LibraryPaths.shared.pageMarginsDirectory.appendingPathComponent("\(scoreID.uuidString)-v1.json")
+    }
+
+    private func loadMarginsIfNeeded() {
+        guard !marginsLoaded else { return }
+        marginsLoaded = true
+        guard let data = try? Data(contentsOf: marginsFile),
+              let saved = try? JSONDecoder().decode([String: [Double]].self, from: data) else { return }
+        lock.lock()
+        for (key, values) in saved {
+            guard let page = Int(key) else { continue }
+            printedFractions[page] = values.count == 4
+                ? CGRect(x: values[0], y: values[1], width: values[2], height: values[3]) : .null
+        }
+        lock.unlock()
+    }
+
+    private func saveMargins() {
+        lock.lock()
+        var saved: [String: [Double]] = [:]
+        for (page, rect) in printedFractions {
+            saved[String(page)] = rect.isNull
+                ? [] : [Double(rect.minX), Double(rect.minY), Double(rect.width), Double(rect.height)]
+        }
+        lock.unlock()
+        guard let data = try? JSONEncoder().encode(saved) else { return }
+        try? FileManager.default.createDirectory(
+            at: LibraryPaths.shared.pageMarginsDirectory, withIntermediateDirectories: true)
+        try? data.write(to: marginsFile, options: .atomic)
+    }
+
+    /// Draws the page small in greyscale and finds where the printing is.
+    static func printedFraction(of page: PDFPage) -> CGRect? {
+        let size = displaySize(of: page)
+        guard size.width > 0, size.height > 0 else { return nil }
+        let width = PageTrim.sampleWidth
+        let height = max(10, Int((CGFloat(width) * size.height / size.width).rounded()))
+        var pixels = [UInt8](repeating: 255, count: width * height)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(
+                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
+                bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.setFillColor(gray: 1, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            context.interpolationQuality = .low
+            let scale = CGFloat(width) / size.width
+            context.scaleBy(x: scale, y: scale)
+            page.draw(with: .cropBox, to: context)
+            return true
+        }
+        guard drawn else { return nil }
+        // Row 0 of the bitmap is the top of the page.
+        return PageTrim.contentBounds(pixels: pixels, width: width, height: height)
+    }
+
     // MARK: - Rendering
 
     private func fromDisk(page: Int, pixelWidth: Int) -> UIImage? {

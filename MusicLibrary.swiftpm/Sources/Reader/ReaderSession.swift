@@ -20,6 +20,26 @@ final class ReaderSession {
     var isPerformanceMode = false
     var chromeVisible = true
 
+    /// Half-page turns: the top half of the next page is showing over the bottom
+    /// half of this one.
+    private(set) var isPeeking = false
+    /// Which way the last turn went, for the page-turn animation.
+    private(set) var turnedForward = true
+
+    var appearance: PageAppearance = ReaderSettings.appearance {
+        didSet { UserDefaults.standard.set(appearance.rawValue, forKey: ReaderSettings.appearanceKey) }
+    }
+    var trimMargins: Bool = ReaderSettings.trimMargins {
+        didSet { UserDefaults.standard.set(trimMargins, forKey: ReaderSettings.trimMarginsKey) }
+    }
+    var halfTurns: Bool = ReaderSettings.halfTurns {
+        didSet {
+            UserDefaults.standard.set(halfTurns, forKey: ReaderSettings.halfTurnsKey)
+            if !halfTurns { isPeeking = false }
+        }
+    }
+    let animateTurns = ReaderSettings.animateTurns
+
     private static let twoUpKey = "reader.twoUpInLandscape"
 
     init(scores: [Score], startIndex: Int, pageRanges: [Range<Int>?] = [], startPage: Int? = nil) {
@@ -57,6 +77,12 @@ final class ReaderSession {
         return Array(pageIndex..<min(pageIndex + pagesPerSpread, pageCount))
     }
 
+    /// The next page, while half of it is showing (half-page turns).
+    var peekPage: Int? { isPeeking ? pageIndex + 1 : nil }
+
+    /// Half-page turns work one page at a time.
+    private var canPeek: Bool { halfTurns && pagesPerSpread == 1 && pageIndex + 1 < currentRange.upperBound }
+
     /// The pages of the current setlist entry: one piece of a collection, or every page.
     var currentRange: Range<Int> {
         let all = 0..<max(pageCount, 1)
@@ -90,18 +116,31 @@ final class ReaderSession {
         let landscape = size.width > size.height
         let roomy = size.width >= 1000  // every iPad in landscape; no iPhone (max ~956 pt)
         guard landscape != isLandscape || roomy != hasRoomForTwoPages else { return }
+        isPeeking = false
         isLandscape = landscape
         hasRoomForTwoPages = roomy
         normalize()
     }
 
     func toggleTwoUp() {
+        isPeeking = false
         twoUpEnabled.toggle()
         UserDefaults.standard.set(twoUpEnabled, forKey: Self.twoUpKey)
         normalize()
     }
 
     func nextPage() {
+        turnedForward = true
+        if isPeeking {
+            isPeeking = false
+            pageIndex += 1
+            saveProgress()
+            return
+        }
+        if canPeek {
+            isPeeking = true
+            return
+        }
         let next = pageIndex + pagesPerSpread
         if next < currentRange.upperBound {
             pageIndex = next
@@ -112,6 +151,11 @@ final class ReaderSession {
     }
 
     func previousPage() {
+        turnedForward = false
+        if isPeeking {
+            isPeeking = false
+            return
+        }
         if pageIndex > currentRange.lowerBound {
             pageIndex = max(currentRange.lowerBound, pageIndex - pagesPerSpread)
             normalize()
@@ -122,16 +166,20 @@ final class ReaderSession {
     }
 
     func goToPage(_ index: Int) {
+        isPeeking = false
+        turnedForward = index >= pageIndex
         pageIndex = min(max(index, 0), max(pageCount - 1, 0))
         normalize()
         saveProgress()
     }
 
     func nextScore() {
+        turnedForward = true
         if hasNextScore { moveToScore(scoreIndex + 1, atEnd: false) }
     }
 
     func previousScore() {
+        turnedForward = false
         if hasPreviousScore { moveToScore(scoreIndex - 1, atEnd: false) }
     }
 
@@ -140,6 +188,7 @@ final class ReaderSession {
     }
 
     private func moveToScore(_ index: Int, atEnd: Bool) {
+        isPeeking = false
         saveProgress()
         scoreIndex = index
         let score = currentScore

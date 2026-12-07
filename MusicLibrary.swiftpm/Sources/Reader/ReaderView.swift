@@ -19,8 +19,15 @@ struct ReaderView: View {
 
             SpreadView(
                 renderer: session.renderer,
-                pages: session.visiblePages,
-                annotating: session.isAnnotating,
+                state: SpreadState(
+                    pages: session.visiblePages,
+                    peekPage: session.peekPage,
+                    annotating: session.isAnnotating,
+                    pencilWrites: pencilWrites,
+                    trimMargins: session.trimMargins,
+                    appearance: session.appearance,
+                    animateTurns: session.animateTurns,
+                    turnedForward: session.turnedForward),
                 controller: annotation,
                 toolKey: annotation.configurationKey,
                 pageDescription: "Page \(session.pageLabel)",
@@ -56,6 +63,12 @@ struct ReaderView: View {
         .persistentSystemOverlays(.hidden)
         .preferredColorScheme(.dark)
         .onAppear {
+            // Writing with the Pencil hides the bars, so they don't cover the music.
+            annotation.onDrawingBegan = { [session] in
+                if session.chromeVisible && !session.isAnnotating {
+                    withAnimation(.easeInOut(duration: 0.2)) { session.chromeVisible = false }
+                }
+            }
             UIApplication.shared.isIdleTimerDisabled = true
             // Close any keyboard still open behind the reader (e.g. from search).
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
@@ -65,6 +78,14 @@ struct ReaderView: View {
             session.saveProgress()
             try? modelContext.save()
         }
+    }
+
+    /// On iPad, Apple Pencil writes on the page straight away (fingers still turn
+    /// pages), except in Performance mode. The pencil button stays for choosing
+    /// pens and writing with a finger.
+    private var pencilWrites: Bool {
+        UIDevice.current.userInterfaceIdiom == .pad && ReaderSettings.pencilWrites
+            && !session.isPerformanceMode && !session.isAnnotating
     }
 
     private var annotationOverlay: some View {
@@ -235,6 +256,8 @@ private struct ReaderChrome: View {
                 .accessibilityLabel(session.twoUpEnabled ? "Show one page" : "Show two pages")
             }
 
+            pageOptionsMenu
+
             if !session.isPerformanceMode {
                 Button {
                     let score = session.currentScore
@@ -265,6 +288,33 @@ private struct ReaderChrome: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .background(.regularMaterial)
+    }
+
+    /// Page colour and how pages turn and fit, kept in one menu.
+    private var pageOptionsMenu: some View {
+        Menu {
+            Picker(selection: $session.appearance) {
+                ForEach(PageAppearance.allCases) { appearance in
+                    Label(appearance.label, systemImage: appearance.systemImage).tag(appearance)
+                }
+            } label: {
+                Label("Page Colour", systemImage: "circle.lefthalf.filled")
+            }
+            .pickerStyle(.menu)
+
+            Section {
+                Toggle(isOn: $session.trimMargins) {
+                    Label("Fill the Screen", systemImage: "arrow.up.left.and.arrow.down.right")
+                }
+                Toggle(isOn: $session.halfTurns) {
+                    Label("Half-Page Turns", systemImage: "rectangle.split.1x2")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .frame(width: 36, height: 36)
+        }
+        .accessibilityLabel("Page options")
     }
 
     /// Jump to a piece inside a collection.

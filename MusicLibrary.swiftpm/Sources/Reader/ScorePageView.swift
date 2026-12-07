@@ -1,12 +1,26 @@
 import UIKit
 import PencilKit
+import CoreImage
+import CoreImage.CIFilterBuiltins
 
 /// One PDF page with its annotation canvas on top.
 final class ScorePageView: UIView, PKCanvasViewDelegate {
-    enum Alignment { case center, leading, trailing }
+    typealias Alignment = PageFit.Alignment
+    /// Which part of the view shows (half-page turns show half of two pages).
+    enum Band { case full, top, bottom }
 
     var alignment: Alignment = .center {
         didSet { if alignment != oldValue { setNeedsLayout() } }
+    }
+    /// Crop the white margins so the music fills the space.
+    var trimMargins = false {
+        didSet { if trimMargins != oldValue { setNeedsLayout() } }
+    }
+    var appearance: PageAppearance = .normal {
+        didSet { if appearance != oldValue { applyAppearance() } }
+    }
+    var band: Band = .full {
+        didSet { if band != oldValue { setNeedsLayout() } }
     }
     weak var annotationController: AnnotationController?
     /// How far the reader is zoomed in; images are rendered sharper to match.
@@ -18,6 +32,11 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
     }
 
     private let imageView = UIImageView()
+    /// Warm, dim or night colouring over the page (under your markings).
+    private let tintView = UIView()
+    /// The page as rendered, before any night-mode inversion.
+    private var pageImage: UIImage?
+    private var measuringPage = -1
     private let canvasView = PKCanvasView()
     /// The group director's markings (members only): shown under your own
     /// annotations, and never editable here.
@@ -38,10 +57,14 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
+        clipsToBounds = true
 
         imageView.contentMode = .scaleToFill
         imageView.backgroundColor = .white
         addSubview(imageView)
+        tintView.isUserInteractionEnabled = false
+        tintView.backgroundColor = .clear
+        addSubview(tintView)
 
         canvasView.backgroundColor = .clear
         canvasView.isOpaque = false
@@ -94,6 +117,7 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
         self.renderer = renderer
         self.pageIndex = pageIndex
         imageView.image = nil
+        pageImage = nil
         requestedImageKey = nil
         pageDrawing = store.loadDrawing(scoreID: renderer.scoreID, page: pageIndex)
         directorDrawing = AnnotationStore.showsDirectorMarkings
@@ -104,10 +128,16 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
         setNeedsLayout()
     }
 
-    func setAnnotating(_ annotating: Bool, tool: PKTool, fingerDrawing: Bool) {
-        canvasView.isUserInteractionEnabled = annotating
+    /// `annotating`: the pencil button is on. `pencilWrites`: Apple Pencil draws
+    /// straight away even when it isn't (fingers still turn pages).
+    func setAnnotating(_ annotating: Bool, pencilWrites: Bool = false, tool: PKTool, fingerDrawing: Bool) {
+        canvasView.isUserInteractionEnabled = (annotating || pencilWrites) && band == .full
         canvasView.tool = tool
-        canvasView.drawingPolicy = fingerDrawing ? .anyInput : .default
+        if annotating {
+            canvasView.drawingPolicy = fingerDrawing ? .anyInput : .default
+        } else {
+            canvasView.drawingPolicy = .pencilOnly
+        }
     }
 
     // MARK: Layout
@@ -116,10 +146,21 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
         super.layoutSubviews()
         guard let renderer, pageIndex >= 0, bounds.width > 0, bounds.height > 0 else { return }
         let pageSize = renderer.pageSize(pageIndex)
-        let rect = fittedRect(for: pageSize)
+        let trims = trimMargins && PageFit.shouldTrim(pageSize: pageSize, in: bounds.size)
+        if trims && !renderer.hasMeasuredMargins(pageIndex) && measuringPage != pageIndex {
+            measuringPage = pageIndex
+            renderer.measureMargins([pageIndex]) { [weak self] in self?.setNeedsLayout() }
+        }
+        let rect = PageFit.pageFrame(
+            pageSize: pageSize, visible: trims ? renderer.printedArea(pageIndex) : nil,
+            in: bounds.size, alignment: alignment)
         imageView.frame = rect
         directorView.frame = rect
         canvasView.frame = rect
+        // When trimming, the whole space is page-coloured, so it reads as one page.
+        backgroundColor = trims ? pageColor : .clear
+        tintView.frame = trims ? bounds : rect
+        layoutBand()
 
         let scale = rect.width / max(pageSize.width, 1)
         if abs(scale - displayScale) > 0.0001 {
@@ -129,16 +170,69 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
         loadImage(width: rect.width)
     }
 
-    private func fittedRect(for pageSize: CGSize) -> CGRect {
-        let scale = min(bounds.width / max(pageSize.width, 1), bounds.height / max(pageSize.height, 1))
-        let size = CGSize(width: pageSize.width * scale, height: pageSize.height * scale)
-        let x: CGFloat
-        switch alignment {
-        case .center: x = (bounds.width - size.width) / 2
-        case .leading: x = 0
-        case .trailing: x = bounds.width - size.width
+    private func layoutBand() {
+        switch band {
+        case .full:
+            layer.mask = nil
+        case .top, .bottom:
+            let mask = layer.mask ?? CALayer()
+            mask.backgroundColor = UIColor.black.cgColor
+            let half = bounds.height / 2
+            mask.frame = CGRect(x: 0, y: band == .top ? 0 : half, width: bounds.width, height: half)
+            layer.mask = mask
         }
-        return CGRect(x: x, y: (bounds.height - size.height) / 2, width: size.width, height: size.height)
+    }
+
+    // MARK: Appearance
+
+    private var pageColor: UIColor { appearance == .night ? .black : .white }
+
+    private func applyAppearance() {
+        switch appearance {
+        case .normal, .night: tintView.backgroundColor = .clear
+        case .warm: tintView.backgroundColor = UIColor(red: 1, green: 0.76, blue: 0.42, alpha: 0.17)
+        case .dim: tintView.backgroundColor = UIColor(white: 0, alpha: 0.38)
+        }
+        imageView.backgroundColor = pageColor
+        // In night mode PencilKit shows ink in light colours, so markings stay visible.
+        let inkStyle: UIUserInterfaceStyle = appearance == .night ? .dark : .light
+        canvasView.overrideUserInterfaceStyle = inkStyle
+        directorView.overrideUserInterfaceStyle = inkStyle
+        showPageImage()
+        setNeedsLayout()
+    }
+
+    private func setPageImage(_ image: UIImage?) {
+        pageImage = image
+        showPageImage()
+    }
+
+    private func showPageImage() {
+        guard let pageImage else {
+            imageView.image = nil
+            return
+        }
+        imageView.image = appearance == .night ? Self.inverted(pageImage) : pageImage
+    }
+
+    private static let ciContext = CIContext()
+    private static let invertedImages: NSCache<UIImage, UIImage> = {
+        let cache = NSCache<UIImage, UIImage>()
+        cache.totalCostLimit = 64 * 1024 * 1024
+        return cache
+    }()
+
+    /// White music on black, for night mode.
+    private static func inverted(_ image: UIImage) -> UIImage {
+        if let cached = invertedImages.object(forKey: image) { return cached }
+        guard let cgImage = image.cgImage else { return image }
+        let filter = CIFilter.colorInvert()
+        filter.inputImage = CIImage(cgImage: cgImage)
+        guard let output = filter.outputImage,
+              let result = ciContext.createCGImage(output, from: output.extent) else { return image }
+        let inverted = UIImage(cgImage: result, scale: image.scale, orientation: image.imageOrientation)
+        invertedImages.setObject(inverted, forKey: image, cost: cgImage.width * cgImage.height * 4)
+        return inverted
     }
 
     private func loadImage(width: CGFloat) {
@@ -149,17 +243,17 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
         guard key != requestedImageKey else { return }
         requestedImageKey = key
         if let cached = renderer.cachedImage(page: page, pixelWidth: pixelWidth) {
-            imageView.image = cached
+            setPageImage(cached)
             return
         }
         // Show a smaller copy straight away (e.g. after zooming) while the sharp one loads.
-        if imageView.image == nil, let preview = renderer.previewImage(page: page, below: pixelWidth) {
-            imageView.image = preview
+        if pageImage == nil, let preview = renderer.previewImage(page: page, below: pixelWidth) {
+            setPageImage(preview)
         }
         renderer.image(page: page, pixelWidth: pixelWidth) { [weak self] image in
             guard let self, self.pageIndex == page, self.renderer === renderer else { return }
             if let image {
-                self.imageView.image = image
+                self.setPageImage(image)
             } else {
                 // Skipped while flicking past; ask again if this page is shown later.
                 self.requestedImageKey = nil
@@ -184,7 +278,7 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
         guard let renderer, pageIndex >= 0 else { return }
         directorDrawing = AnnotationStore.showsDirectorMarkings
             ? store.loadDirectorDrawing(scoreID: renderer.scoreID, page: pageIndex) : PKDrawing()
-        if saveWorkItem == nil && !canvasView.isUserInteractionEnabled {
+        if saveWorkItem == nil {
             pageDrawing = store.loadDrawing(scoreID: renderer.scoreID, page: pageIndex)
         }
         applyDrawing()
@@ -199,6 +293,7 @@ final class ScorePageView: UIView, PKCanvasViewDelegate {
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
         annotationController?.activeCanvas = canvasView
+        annotationController?.onDrawingBegan?()
     }
 
     private func scheduleSave() {
