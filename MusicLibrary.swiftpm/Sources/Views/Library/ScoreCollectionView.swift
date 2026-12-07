@@ -3,7 +3,7 @@ import SwiftData
 import UniformTypeIdentifiers
 
 enum LibraryScope: Hashable {
-    case all, recent, needsDetails
+    case all, needsDetails
     /// Books and booklets of several pieces.
     case collections
     case facet(Facet)
@@ -13,7 +13,6 @@ enum LibraryScope: Hashable {
     var title: String {
         switch self {
         case .all: return "All Scores"
-        case .recent: return "Recently Opened"
         case .needsDetails: return "Needs Details"
         case .collections: return "Collections"
         case .facet(let facet): return facet.value
@@ -45,7 +44,7 @@ struct ScoreCollectionView: View {
     @State private var selection: Set<UUID> = []
 
     private var sort: ScoreSort {
-        scope == .recent ? .recentlyOpened : (ScoreSort(rawValue: sortRaw) ?? .recent)
+        ScoreSort(rawValue: sortRaw) ?? .recent
     }
 
     private var scores: [Score] {
@@ -53,7 +52,6 @@ struct ScoreCollectionView: View {
         var facet: Facet?
         switch scope {
         case .all: base = base.filter(\.isPersonal)
-        case .recent: base = base.filter { $0.lastOpened != nil }
         case .collections: base = base.filter(\.isCollection)
         case .needsDetails: base = base.filter { $0.needsAttention && sync.canEdit($0) }
         case .facet(let value): facet = value
@@ -118,7 +116,7 @@ struct ScoreCollectionView: View {
                 }
             } else {
                 ToolbarItemGroup(placement: .primaryAction) {
-                    if scope != .recent { sortMenu }
+                    sortMenu
                     Button {
                         layoutRaw = layoutRaw == "list" ? "grid" : "list"
                     } label: {
@@ -280,7 +278,6 @@ struct ScoreCollectionView: View {
     private var emptyTitle: String {
         switch scope {
         case .needsDetails: return "Every score has its details"
-        case .recent: return "Nothing opened yet"
         case .collections: return "No collections yet. A carol book or service booklet becomes one when its pieces are found, or when you list them in Score Details."
         default: return "No scores here"
         }
@@ -300,7 +297,7 @@ struct ScoreCollectionView: View {
     private var sortMenu: some View {
         Menu {
             Picker("Sort By", selection: $sortRaw) {
-                ForEach(ScoreSort.allCases.filter { $0 != .recentlyOpened }) { option in
+                ForEach(ScoreSort.allCases) { option in
                     Text(option.label).tag(option.rawValue)
                 }
             }
@@ -438,16 +435,6 @@ struct ScoreGridItem: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
-                .overlay(alignment: .topTrailing) {
-                    if score.labelStatus == .autoUncertain {
-                        Image(systemName: "exclamationmark.circle.fill")
-                            .font(.title3)
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(.white, .orange)
-                            .padding(6)
-                            .accessibilityLabel("Check details")
-                    }
-                }
 
             Text(score.displayTitle)
                 .font(.subheadline.weight(.semibold))

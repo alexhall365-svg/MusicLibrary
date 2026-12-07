@@ -25,9 +25,6 @@ struct SidebarView: View {
                     Label("All Scores", systemImage: "music.note.list")
                         .badge(scores.filter(\.isPersonal).count)
                 }
-                NavigationLink(value: SidebarItem.recent) {
-                    Label("Recently Opened", systemImage: "clock")
-                }
                 NavigationLink(value: SidebarItem.needsDetails) {
                     Label("Needs Details", systemImage: "questionmark.square.dashed")
                         .badge(LibraryFilter.uniqueByFile(scores.filter { $0.needsAttention && sync.canEdit($0) }).count)

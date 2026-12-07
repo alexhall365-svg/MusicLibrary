@@ -4,7 +4,6 @@ import SwiftData
 
 enum SidebarItem: Hashable {
     case allScores
-    case recent
     case needsDetails
     case collections
     case browse(FacetKind)
@@ -99,8 +98,6 @@ struct RootView: View {
         switch selection {
         case .allScores, .none:
             ScoreCollectionView(scope: .all)
-        case .recent:
-            ScoreCollectionView(scope: .recent)
         case .needsDetails:
             ScoreCollectionView(scope: .needsDetails)
         case .collections:
