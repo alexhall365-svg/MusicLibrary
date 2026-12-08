@@ -67,7 +67,8 @@ br.wide { display: none; }
 .hero-devices { padding-top: 72px; }
 
 /* Sections */
-.section { padding-top: 136px; }
+/* A hairline across the content width separates each section */
+.section { margin-top: 72px; padding-top: 72px; background: linear-gradient(var(--border), var(--border)) center top / calc(100% - 48px) 1px no-repeat; }
 .section h2 { font-size: clamp(40px, 5vw, 56px); line-height: 1.02; }
 
 /* Groups */
@@ -130,7 +131,7 @@ br.wide { display: none; }
 
 @media (max-width: 720px) {
   body { font-size: 17px; }
-  .section { padding-top: 96px; }
+  .section { margin-top: 48px; padding-top: 48px; }
   .tiers > div, .tiers > div + div { padding: 28px 0; border-left: 0; }
   .tiers > div + div { border-top: 1px solid var(--border); }
   .devices { gap: 16px; }
