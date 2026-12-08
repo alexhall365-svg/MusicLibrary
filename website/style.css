@@ -8,7 +8,6 @@
   --bg: #0E0D0B;
   --surface: #191714;
   --border: #2E2B26;
-  --staff: #3A3631;
   --ink: #F2EDE3;
   --ink-2: #DDD6C9;
   --ink-3: #B9B2A5;
@@ -68,10 +67,8 @@ h1 .it, h2 .it { color: var(--accent); }
 .cta .note { font-size: 15px; color: var(--ink-3); }
 .hero-devices { padding-top: 72px; }
 
-/* Sections, opened by a staff with a rehearsal letter */
+/* Sections */
 .section { padding-top: 136px; }
-.staff { position: relative; height: 33px; margin-bottom: 48px; background: repeating-linear-gradient(to bottom, var(--staff) 0 1px, transparent 1px 8px); }
-.staff span { position: absolute; left: 0; top: -6px; width: 44px; height: 44px; border: 2px solid var(--accent); color: var(--accent); background: var(--bg); display: flex; align-items: center; justify-content: center; font-family: var(--display); font-size: 28px; }
 .section h2 { font-size: clamp(40px, 5vw, 56px); line-height: 1.02; }
 
 /* Groups */
