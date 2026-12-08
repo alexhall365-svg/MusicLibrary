@@ -16,7 +16,7 @@ Quire is designed to keep your music and information private.
 
 **AI assistants:** If you choose to label scores with an AI assistant, you share a file containing your scores' file names, details and the text read from their first pages (not the PDFs themselves) with the assistant you pick. That service's own privacy terms then apply. Nothing is sent unless you share the file yourself.
 
-**Camera and face tracking (optional):** If you switch on face gestures in the reader, the front camera is used on your device only to see which way your face is turned or, on devices that support Apple's face tracking, whether your mouth moves to one side or you wink. This face data is used only to turn the page at that moment. It is never recorded, stored, sent anywhere or used for anything else, and the camera stops when you switch face gestures off or close the score.
+**Camera and face tracking (optional):** If you switch on face gestures in the reader, or try them out in Settings, the front camera is used on your device only to see how your head is turned or tilted and, on devices that support Apple's face tracking, your facial expressions (such as a wink, a smile or raised eyebrows). This face data is used only at that moment, to turn the page or to fill the try-it meters. It is never recorded, stored, sent anywhere or used for anything else, and the camera stops when you switch face gestures off, close the score or leave the settings page.
 
 **Problem reports:** To help fix freezes and crashes, the app keeps a short note of recent actions (such as "opened the reader" or "turned to page 5", never titles, names or your music) and any hang or crash reports from iOS, on your device only. They are sent only if you choose Share in Settings > Problem Reports.
 

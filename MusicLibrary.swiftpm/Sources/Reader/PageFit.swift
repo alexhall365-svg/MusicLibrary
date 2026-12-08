@@ -41,7 +41,12 @@ enum ReaderSettings {
     /// Switched on in the reader; they stay on for every score until switched off.
     static let headGesturesKey = "reader.headGestures"
     static let performanceModeKey = "reader.performanceMode"
-    static let faceGestureKey = "reader.faceGesture"
+    static let faceGestureNextKey = "reader.faceGestureNext"
+    static let faceGesturePreviousKey = "reader.faceGesturePrevious"
+    /// "none" for no previous-page gesture.
+    static let noGesture = "none"
+    /// From the first version with a choice: one gesture, both ways.
+    private static let legacyFaceGestureKey = "reader.faceGesture"
     static let faceGestureSensitivityKey = "reader.faceGestureSensitivity"
     static let faceGestureReversedKey = "reader.headGesturesReversed"
 
@@ -52,8 +57,25 @@ enum ReaderSettings {
     static var stackWidePages: Bool { flag(stackWidePagesKey, default: true) }
     static var headGestures: Bool { flag(headGesturesKey, default: false) }
     static var performanceMode: Bool { flag(performanceModeKey, default: false) }
-    static var faceGesture: FaceGesture {
-        FaceGesture(rawValue: UserDefaults.standard.string(forKey: faceGestureKey) ?? "") ?? .headTurn
+    static var faceGestureNext: FaceGesture {
+        if let saved = UserDefaults.standard.string(forKey: faceGestureNextKey), let gesture = FaceGesture(rawValue: saved) {
+            return gesture
+        }
+        return legacyPair.next
+    }
+    /// Nil for no previous-page gesture.
+    static var faceGesturePrevious: FaceGesture? {
+        if let saved = UserDefaults.standard.string(forKey: faceGesturePreviousKey) {
+            return FaceGesture(rawValue: saved)
+        }
+        return legacyPair.previous
+    }
+    private static var legacyPair: (next: FaceGesture, previous: FaceGesture) {
+        switch UserDefaults.standard.string(forKey: legacyFaceGestureKey) {
+        case "mouth": (.mouthRight, .mouthLeft)
+        case "wink": (.winkRight, .winkLeft)
+        default: (.turnHeadRight, .turnHeadLeft)
+        }
     }
     /// 0 (a big, deliberate movement) to 1 (the smallest movement counts).
     static var faceGestureSensitivity: Double {

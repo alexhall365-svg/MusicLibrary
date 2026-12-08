@@ -1,18 +1,17 @@
 import AVFoundation
 import Vision
 import UIKit
+import QuartzCore
 
-/// Turns pages when you turn your head, using the front camera. Frames are
-/// looked at on the device, a few times a second, and never stored.
-final class HeadGestureCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-    static let reverseKey = ReaderSettings.faceGestureReversedKey
-
-    /// Called on the main thread: +1 next page, -1 previous page.
-    var onTurn: ((Int) -> Void)?
+/// Reports which way the head is turned and tilted, using the front camera, on
+/// devices without face tracking. Frames are looked at on the device, a few
+/// times a second, and never stored.
+final class HeadGestureCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, FaceReadingSource {
+    /// Called on the camera's queue for each frame (nil reading: no face).
+    var onReading: (@Sendable (FaceReading?, TimeInterval) -> Void)?
 
     private let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "HeadGestureCamera", qos: .userInitiated)
-    private var detector = HeadTurnDetector()
     private var configured = false
     private let request: VNDetectFaceRectanglesRequest = {
         let request = VNDetectFaceRectanglesRequest()
@@ -66,12 +65,9 @@ final class HeadGestureCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         default:
             return false
         }
-        let reversed = ReaderSettings.faceGestureReversed
-        let sensitivity = ReaderSettings.faceGestureSensitivity
         await followDeviceOrientation()
         return await withCheckedContinuation { continuation in
             queue.async { [self] in
-                detector = HeadTurnDetector(reversed: reversed, sensitivity: sensitivity)
                 if !configured { configured = configure() }
                 guard configured else {
                     continuation.resume(returning: false)
@@ -118,8 +114,7 @@ final class HeadGestureCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         try? handler.perform([request])
         // The largest face is the person reading.
         let face = request.results?.max { $0.boundingBox.width < $1.boundingBox.width }
-        let turn = detector.update(yaw: face?.yaw?.doubleValue)
-        guard turn != 0 else { return }
-        DispatchQueue.main.async { [weak self] in self?.onTurn?(turn) }
+        let reading = face.map { FaceReading(yaw: $0.yaw?.doubleValue, roll: $0.roll?.doubleValue) }
+        onReading?(reading, CACurrentMediaTime())
     }
 }

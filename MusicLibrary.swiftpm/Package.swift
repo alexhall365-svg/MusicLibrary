@@ -36,7 +36,7 @@ let package = Package(
                 .portraitUpsideDown(.when(deviceFamilies: [.pad]))
             ],
             capabilities: [
-                .camera(purposeString: "Quire uses the front camera to turn pages with a face gesture (a head turn, a mouth movement or a wink), if you switch this on. The camera is used on the device only and nothing is recorded.")
+                .camera(purposeString: "Quire uses the front camera to turn pages with face gestures you choose (such as a head turn or a wink), if you switch them on. The camera is used on the device only and nothing is recorded.")
             ],
             appCategory: .music
         )

@@ -53,10 +53,6 @@ final class ReaderSession {
     var headGestures: Bool = ReaderSettings.headGestures {
         didSet { UserDefaults.standard.set(headGestures, forKey: ReaderSettings.headGesturesKey) }
     }
-    /// Which face movement turns pages: a head turn, a mouth movement or a wink.
-    var faceGesture: FaceGesture = ReaderSettings.faceGesture {
-        didSet { UserDefaults.standard.set(faceGesture.rawValue, forKey: ReaderSettings.faceGestureKey) }
-    }
 
     private static let twoUpKey = "reader.twoUpInLandscape"
     private static func pairOffsetKey(_ score: Score) -> String { "reader.pairOffset.\(score.id.uuidString)" }
