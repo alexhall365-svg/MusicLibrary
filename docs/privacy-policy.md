@@ -24,6 +24,8 @@ Quire is designed to keep your music and information private.
 
 **Purchases:** Purchases are handled by Apple. The developer receives no payment details.
 
+**This website:** the Quire website uses no cookies, analytics or trackers, and its fonts and images are served from the site itself. It is hosted by Cloudflare, which processes basic request information (such as IP addresses) to deliver and protect the site.
+
 **Children:** The app is suitable for all ages and collects no data from anyone.
 
 **Changes:** If this policy changes, the new version will be posted at this address.

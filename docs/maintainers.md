@@ -65,6 +65,17 @@ Offer codes give `pro_unlock` free to people you choose. They work once the purc
 
 Codes can have an expiry date and can be deactivated in App Store Connect. Owners listed in the `PRO_OWNERS` secret always have Pro without a code; TestFlight builds can give every tester Pro with the **Give every tester Pro** option.
 
+## Website
+
+The website is the static site in `website/`, hosted on Cloudflare Pages. There is no build step.
+
+- **First set-up:** Cloudflare dashboard → Workers & Pages → Create → Pages → Connect to Git → this repository. Production branch: the default branch. Framework preset: None. Build command: leave empty. Build output directory: `website`. Then Custom domains → add the domain (if it is registered with Cloudflare, the DNS is set up for you).
+- **Changes:** push to the production branch and Cloudflare publishes within a minute. Other branches get preview links.
+- **Privacy and support pages** are made from `docs/privacy-policy.md` and `docs/group-guide.md`. After changing either, run `python3 scripts/build_website_docs.py` and commit the result.
+- **App Store link:** replace `APP_ID` in `website/index.html` (two places) with the app's Apple ID from App Store Connect → App Information.
+- **Screenshots** on the site come from the Screenshots workflow (dark appearance), saved in `Screenshots/app-store/`. Resize to 620/1240 px wide (iPad) and 300/600 px (iPhone) as WebP in `website/img/`.
+- `website/_headers` sets security headers and caching. The site loads nothing from other domains (fonts are in `website/fonts/`).
+
 ## Troubleshooting
 | Symptom | Cause |
 |---|---|
