@@ -73,7 +73,6 @@ h1 .it, h2 .it { color: var(--accent); }
 .staff { position: relative; height: 33px; margin-bottom: 48px; background: repeating-linear-gradient(to bottom, var(--staff) 0 1px, transparent 1px 8px); }
 .staff span { position: absolute; left: 0; top: -6px; width: 44px; height: 44px; border: 2px solid var(--accent); color: var(--accent); background: var(--bg); display: flex; align-items: center; justify-content: center; font-family: var(--display); font-size: 28px; }
 .section h2 { font-size: clamp(40px, 5vw, 56px); line-height: 1.02; }
-.squiggle { text-decoration: underline wavy var(--accent) 2px; text-underline-offset: 5px; }
 
 /* Groups */
 .groups-head { display: flex; flex-wrap: wrap; gap: 24px 64px; align-items: flex-end; margin-bottom: 56px; }
