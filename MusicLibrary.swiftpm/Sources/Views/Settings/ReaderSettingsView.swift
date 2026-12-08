@@ -52,7 +52,7 @@ struct ReaderSettingsView: View {
                 } header: {
                     Text("Turning Pages with Your Head")
                 } footer: {
-                    Text("Switch on in the reader's \u{22EF} menu. Turn your head to one side and back to turn the page; turn the other way to go back. Uses the front camera on the device only; nothing is recorded or sent anywhere. If turning right goes back a page, swap the directions.")
+                    Text("Switch on in the reader's \u{22EF} menu; it stays on for every score until you switch it off. Turn your head to one side and back to turn the page; turn the other way to go back. Uses the front camera on the device only; nothing is recorded or sent anywhere. If turning right goes back a page, swap the directions.")
                 }
 
                 Section {

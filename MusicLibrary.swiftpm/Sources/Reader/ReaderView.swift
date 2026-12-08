@@ -10,6 +10,8 @@ struct ReaderView: View {
     @State private var jumpBack: Int?
     @State private var headCamera = HeadGestureCamera()
     @State private var cameraUnavailable = false
+    /// False once the reader closes, so a camera still starting up is stopped.
+    @State private var isOpen = false
 
     init(request: ReaderRequest) {
         _session = State(initialValue: ReaderSession(
@@ -112,6 +114,9 @@ struct ReaderView: View {
                 session.goToPage(target)
             }
             UIApplication.shared.isIdleTimerDisabled = true
+            isOpen = true
+            // Head turns stay on from the last score until they're switched off.
+            if session.headGestures { startHeadCamera() }
             // Close any keyboard still open behind the reader (e.g. from search).
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         }
@@ -123,17 +128,7 @@ struct ReaderView: View {
         }
         .onChange(of: session.headGestures) { _, on in
             Diagnostics.note(on ? "Head turns: on" : "Head turns: off")
-            if on {
-                headCamera.onTurn = { turn in handle(turn > 0 ? .next : .previous) }
-                Task {
-                    if !(await headCamera.start()) {
-                        session.headGestures = false
-                        cameraUnavailable = true
-                    }
-                }
-            } else {
-                headCamera.stop()
-            }
+            if on { startHeadCamera() } else { headCamera.stop() }
         }
         .alert("Camera Not Available", isPresented: $cameraUnavailable) {
             Button("OK", role: .cancel) {}
@@ -146,10 +141,24 @@ struct ReaderView: View {
         }
         .onDisappear {
             Diagnostics.note("Closed reader")
+            isOpen = false
             headCamera.stop()
             UIApplication.shared.isIdleTimerDisabled = false
             session.saveProgress()
             try? modelContext.save()
+        }
+    }
+
+    private func startHeadCamera() {
+        headCamera.onTurn = { turn in handle(turn > 0 ? .next : .previous) }
+        Task {
+            guard await headCamera.start() else {
+                session.headGestures = false
+                cameraUnavailable = true
+                return
+            }
+            // Closed, or switched off, while the camera was starting.
+            if !isOpen || !session.headGestures { headCamera.stop() }
         }
     }
 

@@ -24,7 +24,9 @@ final class ReaderSession {
     private(set) var pairOffset = 0
 
     var isAnnotating = false
-    var isPerformanceMode = false
+    var isPerformanceMode: Bool = ReaderSettings.performanceMode {
+        didSet { UserDefaults.standard.set(isPerformanceMode, forKey: ReaderSettings.performanceModeKey) }
+    }
     var chromeVisible = true
 
     /// Half-page turns: the top half of the next page is showing over the bottom
@@ -46,8 +48,11 @@ final class ReaderSession {
         }
     }
     let animateTurns = ReaderSettings.animateTurns
-    /// Turn pages by turning your head (front camera). Off each time the reader opens.
-    var headGestures = false
+    /// Turn pages by turning your head (front camera). Stays on for every score
+    /// until it's switched off.
+    var headGestures: Bool = ReaderSettings.headGestures {
+        didSet { UserDefaults.standard.set(headGestures, forKey: ReaderSettings.headGesturesKey) }
+    }
 
     private static let twoUpKey = "reader.twoUpInLandscape"
     private static func pairOffsetKey(_ score: Score) -> String { "reader.pairOffset.\(score.id.uuidString)" }

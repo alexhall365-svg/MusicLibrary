@@ -38,12 +38,17 @@ enum ReaderSettings {
     /// Wide (landscape) pages, e.g. piano duets, two to a screen one above the other
     /// when the device is upright.
     static let stackWidePagesKey = "reader.stackWidePages"
+    /// Switched on in the reader; they stay on for every score until switched off.
+    static let headGesturesKey = "reader.headGestures"
+    static let performanceModeKey = "reader.performanceMode"
 
     static var animateTurns: Bool { flag(animateTurnsKey, default: true) }
     static var trimMargins: Bool { flag(trimMarginsKey, default: true) }
     static var pencilWrites: Bool { flag(pencilWritesKey, default: true) }
     static var halfTurns: Bool { flag(halfTurnsKey, default: false) }
     static var stackWidePages: Bool { flag(stackWidePagesKey, default: true) }
+    static var headGestures: Bool { flag(headGesturesKey, default: false) }
+    static var performanceMode: Bool { flag(performanceModeKey, default: false) }
     static var appearance: PageAppearance {
         PageAppearance(rawValue: UserDefaults.standard.string(forKey: appearanceKey) ?? "") ?? .normal
     }
