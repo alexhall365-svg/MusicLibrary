@@ -72,7 +72,7 @@ The website is the static site in `website/`, hosted on Cloudflare Pages. There 
 - **First set-up:** Cloudflare dashboard → Workers & Pages → Create → Import a repository → this repository. Leave the build command empty and the deploy command as `npx wrangler deploy`; `wrangler.jsonc` at the top of the repository tells it to publish `website/` to the Worker called `quire`. Then the Worker → Settings → Domains & Routes → add the domain.
 - **Changes:** push to the production branch and Cloudflare publishes within a minute. Other branches get preview links.
 - **Privacy and support pages** are made from `docs/privacy-policy.md` and `docs/group-guide.md`. After changing either, run `python3 scripts/build_website_docs.py` and commit the result.
-- **App Store link:** replace `APP_ID` in `website/index.html` (two places) with the app's Apple ID from App Store Connect → App Information.
+- **App Store link:** `https://apps.apple.com/app/quire-sheet-music-scores/id6835655070` (Apple ID 6835655070). It has no country code, so Apple sends each visitor to their own country's store. The same ID is in the `apple-itunes-app` tag, which shows Safari's "Open in app" banner on iPhone and iPad.
 - **Screenshots** on the site come from the Screenshots workflow (dark appearance), saved in `Screenshots/app-store/`. Resize to 620/1240 px wide (iPad) and 300/600 px (iPhone) as WebP in `website/img/`.
 - `website/_headers` sets security headers and caching. The site loads nothing from other domains (fonts are in `website/fonts/`).
 
