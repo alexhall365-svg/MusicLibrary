@@ -41,6 +41,9 @@ enum ReaderSettings {
     /// Switched on in the reader; they stay on for every score until switched off.
     static let headGesturesKey = "reader.headGestures"
     static let performanceModeKey = "reader.performanceMode"
+    static let faceGestureKey = "reader.faceGesture"
+    static let faceGestureSensitivityKey = "reader.faceGestureSensitivity"
+    static let faceGestureReversedKey = "reader.headGesturesReversed"
 
     static var animateTurns: Bool { flag(animateTurnsKey, default: true) }
     static var trimMargins: Bool { flag(trimMarginsKey, default: true) }
@@ -49,6 +52,14 @@ enum ReaderSettings {
     static var stackWidePages: Bool { flag(stackWidePagesKey, default: true) }
     static var headGestures: Bool { flag(headGesturesKey, default: false) }
     static var performanceMode: Bool { flag(performanceModeKey, default: false) }
+    static var faceGesture: FaceGesture {
+        FaceGesture(rawValue: UserDefaults.standard.string(forKey: faceGestureKey) ?? "") ?? .headTurn
+    }
+    /// 0 (a big, deliberate movement) to 1 (the smallest movement counts).
+    static var faceGestureSensitivity: Double {
+        UserDefaults.standard.object(forKey: faceGestureSensitivityKey) as? Double ?? 0.5
+    }
+    static var faceGestureReversed: Bool { flag(faceGestureReversedKey, default: false) }
     static var appearance: PageAppearance {
         PageAppearance(rawValue: UserDefaults.standard.string(forKey: appearanceKey) ?? "") ?? .normal
     }

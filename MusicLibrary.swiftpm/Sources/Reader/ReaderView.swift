@@ -9,6 +9,7 @@ struct ReaderView: View {
     /// After following a jump link: the page to come back to.
     @State private var jumpBack: Int?
     @State private var headCamera = HeadGestureCamera()
+    @State private var faceCamera = FaceTrackingCamera()
     @State private var cameraUnavailable = false
     /// False once the reader closes, so a camera still starting up is stopped.
     @State private var isOpen = false
@@ -128,12 +129,18 @@ struct ReaderView: View {
         }
         .onChange(of: session.headGestures) { _, on in
             Diagnostics.note(on ? "Head turns: on" : "Head turns: off")
-            if on { startHeadCamera() } else { headCamera.stop() }
+            if on { startHeadCamera() } else { stopFaceGestures() }
+        }
+        .onChange(of: session.faceGesture) { _, gesture in
+            Diagnostics.note("Face gesture: \(gesture.rawValue)")
+            guard session.headGestures else { return }
+            stopFaceGestures()
+            startHeadCamera()
         }
         .alert("Camera Not Available", isPresented: $cameraUnavailable) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Turning pages with your head needs the front camera. You can allow it in Settings > Privacy & Security > Camera > Quire.")
+            Text("Turning pages with a face gesture needs the front camera. You can allow it in Settings > Privacy & Security > Camera > Quire.")
         }
         .onChange(of: session.currentScore.id) { _, id in
             annotation.loadExtras(for: id)
@@ -142,24 +149,38 @@ struct ReaderView: View {
         .onDisappear {
             Diagnostics.note("Closed reader")
             isOpen = false
-            headCamera.stop()
+            stopFaceGestures()
             UIApplication.shared.isIdleTimerDisabled = false
             session.saveProgress()
             try? modelContext.save()
         }
     }
 
+    /// Starts the camera for the chosen face gesture. Mouth and wink use face
+    /// tracking; a device without it falls back to head turns.
     private func startHeadCamera() {
-        headCamera.onTurn = { turn in handle(turn > 0 ? .next : .previous) }
+        let gesture = session.faceGesture
+        let tracking = gesture.needsFaceTracking && FaceTrackingCamera.isSupported
+        let onTurn: (Int) -> Void = { turn in handle(turn > 0 ? .next : .previous) }
+        headCamera.onTurn = onTurn
+        faceCamera.onTurn = onTurn
         Task {
-            guard await headCamera.start() else {
+            let started = tracking ? await faceCamera.start(gesture: gesture) : await headCamera.start()
+            guard started else {
                 session.headGestures = false
                 cameraUnavailable = true
                 return
             }
-            // Closed, or switched off, while the camera was starting.
-            if !isOpen || !session.headGestures { headCamera.stop() }
+            // Closed, switched off or changed while the camera was starting.
+            if !isOpen || !session.headGestures || session.faceGesture != gesture {
+                if tracking { faceCamera.stop() } else { headCamera.stop() }
+            }
         }
+    }
+
+    private func stopFaceGestures() {
+        headCamera.stop()
+        faceCamera.stop()
     }
 
     /// On iPad, Apple Pencil writes on the page straight away (fingers still turn
@@ -432,7 +453,17 @@ private struct ReaderChrome: View {
                     Label("Half-Page Turns", systemImage: "rectangle.split.1x2")
                 }
                 Toggle(isOn: $session.headGestures) {
-                    Label("Turn Pages with Head", systemImage: "face.smiling")
+                    Label("Turn Pages with \(session.faceGesture.menuLabel)", systemImage: session.faceGesture.systemImage)
+                }
+                if FaceTrackingCamera.isSupported {
+                    Picker(selection: $session.faceGesture) {
+                        ForEach(FaceGesture.allCases) { gesture in
+                            Label(gesture.label, systemImage: gesture.systemImage).tag(gesture)
+                        }
+                    } label: {
+                        Label("Face Gesture", systemImage: "face.dashed")
+                    }
+                    .pickerStyle(.menu)
                 }
             }
         } label: {

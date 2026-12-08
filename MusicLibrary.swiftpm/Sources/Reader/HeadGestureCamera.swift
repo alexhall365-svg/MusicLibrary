@@ -5,7 +5,7 @@ import UIKit
 /// Turns pages when you turn your head, using the front camera. Frames are
 /// looked at on the device, a few times a second, and never stored.
 final class HeadGestureCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-    static let reverseKey = "reader.headGesturesReversed"
+    static let reverseKey = ReaderSettings.faceGestureReversedKey
 
     /// Called on the main thread: +1 next page, -1 previous page.
     var onTurn: ((Int) -> Void)?
@@ -66,11 +66,12 @@ final class HeadGestureCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDel
         default:
             return false
         }
-        let reversed = UserDefaults.standard.bool(forKey: Self.reverseKey)
+        let reversed = ReaderSettings.faceGestureReversed
+        let sensitivity = ReaderSettings.faceGestureSensitivity
         await followDeviceOrientation()
         return await withCheckedContinuation { continuation in
             queue.async { [self] in
-                detector = HeadTurnDetector(reversed: reversed)
+                detector = HeadTurnDetector(reversed: reversed, sensitivity: sensitivity)
                 if !configured { configured = configure() }
                 guard configured else {
                     continuation.resume(returning: false)

@@ -4,7 +4,7 @@ import Foundation
 /// it's turned left or right, in radians) in successive camera frames.
 /// Kept free of the camera so it can be tested.
 struct HeadTurnDetector {
-    /// How far to turn (about 20°).
+    /// How far to turn (about 20° at middle sensitivity).
     var threshold = 0.35
     /// How close to facing forward counts as back to the middle (about 9°).
     var resetThreshold = 0.15
@@ -13,8 +13,12 @@ struct HeadTurnDetector {
     /// Swaps which way is "next".
     var reversed = false
 
-    init(reversed: Bool = false) {
+    /// `sensitivity` from 0 (a big, deliberate turn) to 1 (a small one).
+    init(reversed: Bool = false, sensitivity: Double = 0.5) {
         self.reversed = reversed
+        let s = min(max(sensitivity, 0), 1)
+        threshold = 0.5 - 0.28 * s
+        resetThreshold = threshold * 0.43
     }
 
     private var armed = true

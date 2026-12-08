@@ -10,9 +10,22 @@ struct ReaderSettingsView: View {
     @AppStorage(ReaderSettings.stackWidePagesKey) private var stackWidePages = true
     @AppStorage(ReaderSettings.pencilWritesKey) private var pencilWrites = true
     @AppStorage(ReaderSettings.appearanceKey) private var appearance = PageAppearance.normal.rawValue
-    @AppStorage(HeadGestureCamera.reverseKey) private var reverseHeadTurns = false
+    @AppStorage(ReaderSettings.faceGestureReversedKey) private var reverseHeadTurns = false
+    @AppStorage(ReaderSettings.faceGestureKey) private var faceGesture = FaceGesture.headTurn.rawValue
+    @AppStorage(ReaderSettings.faceGestureSensitivityKey) private var gestureSensitivity = 0.5
 
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    private var faceGestureFooter: String {
+        var text = "Switch on in the reader's \u{22EF} menu; it stays on for every score until you switch it off. "
+        if FaceTrackingCamera.isSupported {
+            text += "Turn your head, move your mouth to one side, or wink, to turn the page; the other side goes back. Mouth and wink leave you free to look round at the stops or the conductor. "
+        } else {
+            text += "Turn your head to one side and back to turn the page; turn the other way to go back. "
+        }
+        text += "Less sensitive needs a bigger, more deliberate movement; more sensitive reacts to a smaller one. If the right side goes back a page, swap the directions. The camera is used on the device only."
+        return text
+    }
 
     var body: some View {
         content.pageOrSheet(isPage)
@@ -48,11 +61,28 @@ struct ReaderSettingsView: View {
                 }
 
                 Section {
+                    if FaceTrackingCamera.isSupported {
+                        Picker("Gesture", selection: $faceGesture) {
+                            ForEach(FaceGesture.allCases) { gesture in
+                                Label(gesture.label, systemImage: gesture.systemImage).tag(gesture.rawValue)
+                            }
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Sensitivity")
+                        Slider(value: $gestureSensitivity, in: 0...1) {
+                            Text("Sensitivity")
+                        } minimumValueLabel: {
+                            Text("Less").font(.caption).foregroundStyle(.secondary)
+                        } maximumValueLabel: {
+                            Text("More").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                     Toggle("Swap Directions", isOn: $reverseHeadTurns)
                 } header: {
-                    Text("Turning Pages with Your Head")
+                    Text("Face Gestures")
                 } footer: {
-                    Text("Switch on in the reader's \u{22EF} menu; it stays on for every score until you switch it off. Turn your head to one side and back to turn the page; turn the other way to go back. Uses the front camera on the device only; nothing is recorded or sent anywhere. If turning right goes back a page, swap the directions.")
+                    Text(faceGestureFooter)
                 }
 
                 Section {
