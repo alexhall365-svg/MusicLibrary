@@ -9,6 +9,7 @@ struct MusicLibraryApp: App {
 
     init() {
         Diagnostics.shared.start()
+        AppleIntelligence.startWatching()
         container = LibraryDatabase.makeContainer()
         CloudSync.shared.configure(modelContainer: container)
     }

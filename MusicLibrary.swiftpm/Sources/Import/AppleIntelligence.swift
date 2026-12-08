@@ -67,7 +67,35 @@ enum AppleIntelligence {
     @MainActor
     private static var deviceName: String { UIDevice.current.model }
 
+    /// Asks the system, which can block while it's busy, so not for anything
+    /// drawn many times over (use `isKnownAvailable`). Also updates that answer.
     static var status: AppleIntelligenceStatus {
+        let status = currentStatus
+        knownLock.withLock { known = status }
+        return status
+    }
+
+    private static let knownLock = NSLock()
+    private static var known: AppleIntelligenceStatus?
+
+    /// The last answer from the system, without asking again: for menus built for
+    /// every score in a grid. Asking the system for each one blocked the main
+    /// thread (it waits on a lock inside Foundation Models).
+    static var isKnownAvailable: Bool {
+        knownLock.withLock { known?.isAvailable ?? false }
+    }
+
+    /// Updates `isKnownAvailable` off the main thread: at launch and whenever the
+    /// app comes back to the foreground (Apple Intelligence may have finished
+    /// downloading, or been switched on or off, in the meantime).
+    static func startWatching() {
+        let refresh: @Sendable () -> Void = { Task.detached(priority: .utility) { _ = status } }
+        refresh()
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.willEnterForegroundNotification, object: nil, queue: nil) { _ in refresh() }
+    }
+
+    private static var currentStatus: AppleIntelligenceStatus {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             switch SystemLanguageModel.default.availability {

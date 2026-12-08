@@ -473,7 +473,7 @@ struct ScoreCollectionView: View {
         if canEdit {
             Button("Edit Details", systemImage: "info.circle") { appState.editingScore = score }
         }
-        if canEdit && AppleIntelligence.status.isAvailable {
+        if canEdit && AppleIntelligence.isKnownAvailable {
             Button("Relabel with Apple Intelligence", systemImage: "sparkles") {
                 if appState.pro.isPro {
                     appState.autoLabeler.start([score.id], mode: .review, context: modelContext, appState: appState)
