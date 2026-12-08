@@ -45,8 +45,9 @@ The metadata submitted to App Store Connect. Character limits are Apple's.
 **Keywords** (100, comma-separated, no spaces needed):
 `sheet music,score,pdf,choir,band,orchestra,setlist,annotate,music reader,organ,church,rehearsal`
 
-**Support URL:** `https://github.com/alexhall365-svg/MusicLibrary`
-**Privacy Policy URL:** `https://github.com/alexhall365-svg/MusicLibrary/blob/claude/jolly-volta-19ra5m/docs/privacy-policy.md`
+**Support URL:** `https://quiremusic.app/support/`
+**Marketing URL:** `https://quiremusic.app`
+**Privacy Policy URL:** `https://quiremusic.app/privacy/`
 
 **What's New** (not shown for 1.0, only later versions).
 

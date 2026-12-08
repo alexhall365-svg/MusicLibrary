@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "website"
+DOMAIN = "https://quiremusic.app"
 EMAIL = "alexhall365@gmail.com"
 
 
@@ -56,7 +57,7 @@ def markdown(md: str, skip_title: bool = True) -> str:
     return "\n".join(out)
 
 
-def page(title: str, description: str, body: str) -> str:
+def page(title: str, description: str, body: str, path: str) -> str:
     return f"""<!doctype html>
 <html lang="en-GB">
 <head>
@@ -65,6 +66,7 @@ def page(title: str, description: str, body: str) -> str:
 <title>{title} · Quire</title>
 <meta name="description" content="{description}">
 <meta name="theme-color" content="#0E0D0B">
+<link rel="canonical" href="{DOMAIN}/{path}/">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/favicon-32.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -106,7 +108,7 @@ def main() -> None:
     if updated:
         body += f'<p class="updated">{html.escape(updated.group(1))}</p>\n'
     body += markdown(policy)
-    write("privacy", page("Privacy policy", "Quire collects no data. Your music and markings stay on your devices and in your own iCloud.", body))
+    write("privacy", page("Privacy policy", "Quire collects no data. Your music and markings stay on your devices and in your own iCloud.", body, "privacy"))
 
     # Support: how to get help, then the group guide.
     guide = (ROOT / "docs/group-guide.md").read_text()
@@ -123,7 +125,7 @@ def main() -> None:
 <h2>Shared groups</h2>
 {guide_html}
 """
-    write("support", page("Support", "Get help with Quire: contact, purchases, iCloud sync and a guide to shared groups.", body))
+    write("support", page("Support", "Get help with Quire: contact, purchases, iCloud sync and a guide to shared groups.", body, "support"))
 
 
 def write(folder: str, content: str) -> None:

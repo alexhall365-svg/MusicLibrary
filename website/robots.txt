@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://quiremusic.app/sitemap.xml
