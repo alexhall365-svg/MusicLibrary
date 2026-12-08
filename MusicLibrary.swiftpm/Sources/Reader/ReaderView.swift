@@ -44,7 +44,11 @@ struct ReaderView: View {
             .ignoresSafeArea()
 
             if session.chromeVisible && !session.isAnnotating {
-                ReaderChrome(session: session, annotation: annotation, onClose: close)
+                ReaderChrome(session: session, annotation: annotation, onClose: close, onGestureSettings: {
+                    // The settings page uses the camera itself, to try gestures out.
+                    faceGestures.stop()
+                    showingGestureSettings = true
+                })
                     .ignoresSafeArea(.keyboard)
                     .transition(.opacity)
             }
@@ -250,6 +254,7 @@ private struct ReaderChrome: View {
     @Bindable var session: ReaderSession
     let annotation: AnnotationController
     let onClose: () -> Void
+    let onGestureSettings: () -> Void
     @State private var showingBookmarks = false
     @State private var editingPages = false
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -450,8 +455,7 @@ private struct ReaderChrome: View {
                     Label("Turn Pages with Face Gestures", systemImage: "face.smiling")
                 }
                 Button {
-                    faceGestures.stop()
-                    showingGestureSettings = true
+                    onGestureSettings()
                 } label: {
                     Label("Face Gesture Settings…", systemImage: "slider.horizontal.3")
                 }
