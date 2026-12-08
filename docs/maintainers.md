@@ -69,7 +69,7 @@ Codes can have an expiry date and can be deactivated in App Store Connect. Owner
 
 The website is the static site in `website/`, hosted on Cloudflare Pages. There is no build step.
 
-- **First set-up:** Cloudflare dashboard → Workers & Pages → Create → Pages → Connect to Git → this repository. Production branch: the default branch. Framework preset: None. Build command: leave empty. Build output directory: `website`. Then Custom domains → add the domain (if it is registered with Cloudflare, the DNS is set up for you).
+- **First set-up:** Cloudflare dashboard → Workers & Pages → Create → Import a repository → this repository. Leave the build command empty and the deploy command as `npx wrangler deploy`; `wrangler.jsonc` at the top of the repository tells it to publish `website/` to the Worker called `quire`. Then the Worker → Settings → Domains & Routes → add the domain.
 - **Changes:** push to the production branch and Cloudflare publishes within a minute. Other branches get preview links.
 - **Privacy and support pages** are made from `docs/privacy-policy.md` and `docs/group-guide.md`. After changing either, run `python3 scripts/build_website_docs.py` and commit the result.
 - **App Store link:** replace `APP_ID` in `website/index.html` (two places) with the app's Apple ID from App Store Connect → App Information.

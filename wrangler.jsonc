@@ -1,0 +1,11 @@
+// Cloudflare settings for the Quire website (a static site, no server code).
+// Cloudflare runs `npx wrangler deploy` on each push, which publishes the
+// files in website/ to the "quire" Worker.
+{
+  "name": "quire",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./website",
+    "not_found_handling": "404-page"
+  }
+}
