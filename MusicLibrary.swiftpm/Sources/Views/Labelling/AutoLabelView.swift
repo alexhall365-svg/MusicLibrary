@@ -35,7 +35,7 @@ struct AutoLabelView: View {
                     Button {
                         showingPaywall = true
                     } label: {
-                        Label("Auto-labelling is part of Pro: a one-time unlock. Tap to see what's included.", systemImage: "sparkles")
+                        Label("Auto-labelling is part of Pro. Tap to see what's included.", systemImage: "sparkles")
                     }
                 }
             }

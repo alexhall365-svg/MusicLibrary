@@ -55,7 +55,7 @@ struct ExternalAILabellingView: View {
                     Button {
                         showingPaywall = true
                     } label: {
-                        Label("Labelling with an AI assistant is part of Pro: a one-time unlock. Tap to see what's included.", systemImage: "sparkles")
+                        Label("Labelling with an AI assistant is part of Pro. Tap to see what's included.", systemImage: "sparkles")
                     }
                 }
             }

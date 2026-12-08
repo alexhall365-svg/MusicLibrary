@@ -30,7 +30,7 @@ struct PaywallView: View {
                         Text("\(AppConfig.displayName) Pro")
                             .font(.largeTitle.bold())
                             .multilineTextAlignment(.center)
-                        Text(pro.isPro ? "Pro is unlocked. Thank you!" : "One payment. Yours for life. No subscription.")
+                        Text(pro.isPro ? "Pro is unlocked. Thank you!" : "Tools for bigger libraries and for leading a group.")
                             .font(.headline)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -42,7 +42,7 @@ struct PaywallView: View {
                         feature("bubble.left.and.text.bubble.right", "Label with an AI assistant",
                                 "Send a file to an AI assistant you already use for the most careful labelling, then check every change. Works on any device.")
                         feature("person.3", "Host shared groups",
-                                "Share music, lists and your markings with a choir, band or orchestra. Joining a group is always free.")
+                                "Share music, lists and your markings with a choir, band or orchestra. Members join for free.")
                         feature("doc.on.doc", "Find duplicates",
                                 "Spot copies by name, text or how the page looks, and tidy up safely.")
                     }

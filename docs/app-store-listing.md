@@ -39,8 +39,8 @@ The metadata submitted to App Store Connect. Character limits are Apple's.
 > • Your library, setlists and markings stay in step on iPad and iPhone
 > • Stored in your own iCloud; works fully offline
 >
-> PRO, ONCE, FOR LIFE
-> The library, reader, markings, setlists, sync and joining a group are free. A one-time Pro unlock adds Apple Intelligence labelling (needs a device that supports Apple Intelligence), hosting a shared group, and Find Duplicates. No subscription, no ads, no tracking.
+> QUIRE PRO
+> The library, reader, markings, setlists, sync and joining a group are free. Quire Pro adds Apple Intelligence labelling (needs a device that supports Apple Intelligence), hosting a shared group, and Find Duplicates. No ads, no tracking.
 
 **Keywords** (100, comma-separated, no spaces needed):
 `sheet music,score,pdf,choir,band,orchestra,setlist,annotate,music reader,organ,church,rehearsal`
