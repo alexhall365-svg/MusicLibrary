@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "website"
 DOMAIN = "https://quiremusic.app"
-EMAIL = "alexhall365@gmail.com"
+EMAIL = "hello@quiremusic.app"
 
 
 def inline(text: str) -> str:

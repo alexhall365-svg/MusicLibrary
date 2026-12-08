@@ -25,7 +25,7 @@ The library, reader, annotation, setlists, sync and joining a group are free. **
 Quire collects no data. There are no accounts, analytics, advertising or tracking. Music and annotations are stored on the device and in the user's own iCloud. See the [privacy policy](docs/privacy-policy.md).
 
 ## Support
-For help or to report a problem, email **alexhall365@gmail.com**.
+For help or to report a problem, email **hello@quiremusic.app**.
 
 ## Source code
 | Path | Contents |

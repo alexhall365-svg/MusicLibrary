@@ -30,4 +30,4 @@ Quire is designed to keep your music and information private.
 
 **Changes:** If this policy changes, the new version will be posted at this address.
 
-**Contact:** alexhall365@gmail.com
+**Contact:** hello@quiremusic.app
