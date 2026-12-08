@@ -12,7 +12,8 @@
   --ink: #F2EDE3;
   --ink-2: #DDD6C9;
   --ink-3: #B9B2A5;
-  --pencil: #E5675B;
+  --accent: #DC6E78;      /* the app's accent colour in dark mode */
+  --accent-deep: #7A1F2B; /* the app icon's red, for filled buttons */
   --display: "Libre Caslon Display", Georgia, serif;
   --serif: "Libre Caslon Text", Georgia, serif;
   --sans: "Libre Franklin", system-ui, sans-serif;
@@ -24,11 +25,12 @@ html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 400 18px/1.6 var(--sans); }
 img { display: block; max-width: 100%; height: auto; }
 a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: 3px; }
-a:hover { color: var(--pencil); }
-:focus-visible { outline: 2px solid var(--pencil); outline-offset: 3px; }
+a:hover { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 h1, h2, h3, p, dl, dd { margin: 0; }
 h1, h2 { font-family: var(--display); font-weight: 400; }
 h3, dt { font-family: var(--serif); font-weight: 400; }
+h1 .it, h2 .it { color: var(--accent); }
 .it { font-family: var(--serif); font-style: italic; font-size: 0.88em; white-space: nowrap; }
 .muted { color: var(--ink-2); }
 .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
@@ -43,8 +45,8 @@ h3, dt { font-family: var(--serif); font-weight: 400; }
 .tagline { font-family: var(--serif); font-style: italic; font-size: 16px; color: var(--ink-3); }
 .site-nav { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: center; font-size: 15px; }
 .site-nav a { text-decoration: none; }
-.button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; background: var(--ink); color: var(--bg); text-decoration: none; border-radius: 8px; font-weight: 500; }
-.button:hover { background: #FFFFFF; color: var(--bg); }
+.button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; background: var(--accent-deep); color: var(--ink); text-decoration: none; border-radius: 8px; font-weight: 500; }
+.button:hover { background: #922838; color: var(--ink); }
 .button.large { min-height: 52px; padding: 0 28px; font-size: 18px; }
 .site-footer { border-top: 1px solid var(--border); margin-top: 104px; }
 .site-footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; justify-content: space-between; align-items: baseline; padding-top: 28px; padding-bottom: 40px; font-size: 15px; }
@@ -69,9 +71,9 @@ h3, dt { font-family: var(--serif); font-weight: 400; }
 /* Sections, opened by a staff with a rehearsal letter */
 .section { padding-top: 136px; }
 .staff { position: relative; height: 33px; margin-bottom: 48px; background: repeating-linear-gradient(to bottom, var(--staff) 0 1px, transparent 1px 8px); }
-.staff span { position: absolute; left: 0; top: -6px; width: 44px; height: 44px; border: 2px solid var(--ink); background: var(--bg); display: flex; align-items: center; justify-content: center; font-family: var(--display); font-size: 28px; }
+.staff span { position: absolute; left: 0; top: -6px; width: 44px; height: 44px; border: 2px solid var(--accent); color: var(--accent); background: var(--bg); display: flex; align-items: center; justify-content: center; font-family: var(--display); font-size: 28px; }
 .section h2 { font-size: clamp(40px, 5vw, 56px); line-height: 1.02; }
-.squiggle { text-decoration: underline wavy var(--pencil) 2px; text-underline-offset: 5px; }
+.squiggle { text-decoration: underline wavy var(--accent) 2px; text-underline-offset: 5px; }
 
 /* Groups */
 .groups-head { display: flex; flex-wrap: wrap; gap: 24px 64px; align-items: flex-end; margin-bottom: 56px; }
@@ -87,7 +89,7 @@ h3, dt { font-family: var(--serif); font-weight: 400; }
 .tour-head { display: flex; flex-wrap: wrap; gap: 24px 48px; align-items: flex-end; justify-content: space-between; margin-bottom: 32px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
 .tabs button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 7px; background: transparent; color: var(--ink-2); font: 500 15px var(--sans); cursor: pointer; }
-.tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); }
+.tabs button[aria-selected="true"] { background: var(--accent-deep); color: var(--ink); }
 .panel { display: flex; flex-wrap: wrap; gap: 40px 56px; align-items: center; }
 .panel[hidden] { display: none; }
 .panel .ipad { flex: 3 1 520px; }
