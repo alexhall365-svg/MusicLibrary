@@ -5,8 +5,11 @@ import PencilKit
 /// Makes PDFs to share, print or save: one score, a folder of scores or a
 /// setlist, as one combined PDF or one file per score, with or without markings.
 ///
-/// The music stays as sharp as the original (pages are copied as vectors);
-/// markings are drawn on top as high-resolution images.
+/// Every page of a PDF is the same size (A4 or Letter, see `ExportPageLayout`),
+/// with each page scaled to fit. The music stays as sharp as the original (pages
+/// are copied as vectors), except very heavy scans, which are redrawn at 200 dpi
+/// to keep the file a sensible size. Markings are drawn on top as images cropped
+/// to the ink.
 enum ScoreExporter {
     /// What one score needs for export, read on the main actor.
     struct Item: Sendable {
@@ -68,10 +71,10 @@ enum ScoreExporter {
             var urls: [URL] = []
             for item in items {
                 let url = folder.appendingPathComponent(item.fileName + ".pdf")
-                if withMarkings && hasMarkings(item, options: options) {
+                if (withMarkings && hasMarkings(item, options: options)) || !canShareAsIs(item) {
                     try render([item], to: url, options: options) { done += 1; progress(done, total) }
                 } else {
-                    // Untouched: share the original file itself.
+                    // Untouched, one page size and not too heavy: share the original file itself.
                     try FileManager.default.copyItem(at: item.fileURL, to: url)
                     done += max(item.pageCount, 1)
                     progress(done, total)
@@ -91,58 +94,111 @@ enum ScoreExporter {
 
     private static func render(_ items: [Item], to url: URL, options: Options, pageDone: () -> Void) throws {
         let store = AnnotationStore()
-        let documents: [(Item, PDFDocument)] = try items.map { item in
+        let documents: [(item: Item, document: PDFDocument, heavy: Bool)] = try items.map { item in
             guard let document = PDFDocument(url: item.fileURL) else { throw ExportError.unreadable(item.fileName) }
-            return (item, document)
+            let heavy = ExportPageLayout.isHeavy(fileBytes: fileSize(item.fileURL), pageCount: document.pageCount)
+            return (item, document, heavy)
         }
-        let firstSize = documents.first?.1.page(at: 0).map(PageRenderer.displaySize(of:))
-            ?? CGSize(width: 595, height: 842)
+        let target = ExportPageLayout.targetSize(for: documents.flatMap { pageSizes($0.document) })
         let format = UIGraphicsPDFRendererFormat()
         format.documentInfo = [kCGPDFContextCreator as String: AppConfig.displayName]
-        let renderer = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: firstSize), format: format)
+        let renderer = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: target), format: format)
 
         try renderer.writePDF(to: url) { context in
-            for (item, document) in documents {
+            for (item, document, heavy) in documents {
                 for index in 0..<document.pageCount {
                     autoreleasepool {
                         guard let page = document.page(at: index) else { return }
                         let size = PageRenderer.displaySize(of: page)
                         let bounds = CGRect(origin: .zero, size: size)
-                        context.beginPage(withBounds: bounds, pageInfo: [:])
+                        context.beginPage(withBounds: CGRect(origin: .zero, size: target), pageInfo: [:])
                         let cg = context.cgContext
 
-                        // The page itself, as vectors. PDF coordinates start at
-                        // the bottom left, so flip; PDFKit applies the rotation.
+                        // Scale the page to fit the export's page size, centred.
+                        // Everything below is drawn in the page's own coordinates.
+                        let frame = ExportPageLayout.fit(size, in: target)
                         cg.saveGState()
-                        cg.translateBy(x: 0, y: size.height)
-                        cg.scaleBy(x: 1, y: -1)
-                        page.draw(with: .cropBox, to: cg)
-                        cg.restoreGState()
+                        cg.translateBy(x: frame.minX, y: frame.minY)
+                        cg.scaleBy(x: frame.width / size.width, y: frame.height / size.height)
+
+                        if heavy, let image = jpegImage(of: page, size: size) {
+                            UIImage(cgImage: image).draw(in: bounds)
+                        } else {
+                            // The page itself, as vectors. PDF coordinates start at
+                            // the bottom left, so flip; PDFKit applies the rotation.
+                            cg.saveGState()
+                            cg.translateBy(x: 0, y: size.height)
+                            cg.scaleBy(x: 1, y: -1)
+                            page.draw(with: .cropBox, to: cg)
+                            cg.restoreGState()
+                        }
 
                         // Markings, in page coordinates: the director's under yours,
-                        // as in the reader.
-                        // Only layers that are showing are included.
-                        var drawings: [PKDrawing] = []
+                        // as in the reader. Only layers that are showing are included.
+                        var ink = PKDrawing()
                         var marks: [PageMark] = []
                         if options.directorMarkings {
                             let layers = visibleLayers(store, item.id, index, director: true)
-                            drawings += layers.drawings
+                            layers.drawings.forEach { ink.append($0) }
                             marks += layers.marks
                         }
                         if options.myMarkings {
                             let layers = visibleLayers(store, item.id, index, director: false)
-                            drawings += layers.drawings
+                            layers.drawings.forEach { ink.append($0) }
                             marks += layers.marks
                         }
-                        for drawing in drawings where !drawing.strokes.isEmpty {
-                            image(of: drawing, in: bounds).draw(in: bounds)
+                        // One image per page, just around the ink, rather than a
+                        // full-page image for every layer.
+                        if !ink.strokes.isEmpty,
+                           let rect = ExportPageLayout.markingsRect(inkBounds: ink.bounds, page: bounds) {
+                            image(of: ink, in: rect).draw(in: rect)
                         }
                         for mark in marks { draw(mark) }
+                        cg.restoreGState()
                         pageDone()
                     }
                 }
             }
         }
+    }
+
+    /// Whether a score can be shared as its original file: every page already
+    /// the export page size, and not so heavy that it should be slimmed down.
+    private static func canShareAsIs(_ item: Item) -> Bool {
+        guard let document = PDFDocument(url: item.fileURL) else { return true }
+        guard !ExportPageLayout.isHeavy(fileBytes: fileSize(item.fileURL), pageCount: document.pageCount) else { return false }
+        let sizes = pageSizes(document)
+        return ExportPageLayout.allMatch(sizes, ExportPageLayout.targetSize(for: sizes))
+    }
+
+    private static func pageSizes(_ document: PDFDocument) -> [CGSize] {
+        (0..<document.pageCount).compactMap { document.page(at: $0).map(PageRenderer.displaySize(of:)) }
+    }
+
+    private static func fileSize(_ url: URL) -> Int {
+        (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+    }
+
+    /// A heavy scanned page redrawn as a JPEG at `ExportPageLayout.rasterDPI`.
+    /// Made from JPEG data, so the PDF stores it as a JPEG.
+    private static func jpegImage(of page: PDFPage, size: CGSize) -> CGImage? {
+        let scale = ExportPageLayout.rasterDPI / 72
+        let pixels = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: pixels, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: pixels))
+            let cg = context.cgContext
+            cg.scaleBy(x: scale, y: scale)
+            cg.translateBy(x: 0, y: size.height)
+            cg.scaleBy(x: 1, y: -1)
+            page.draw(with: .cropBox, to: cg)
+        }
+        guard let data = image.jpegData(compressionQuality: ExportPageLayout.jpegQuality),
+              let provider = CGDataProvider(data: data as CFData) else { return nil }
+        return CGImage(jpegDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
     /// The strokes and stamps/text of every layer that isn't hidden.
