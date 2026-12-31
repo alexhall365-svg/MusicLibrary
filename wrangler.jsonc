@@ -1,11 +1,20 @@
-// Cloudflare settings for the Quire website (a static site, no server code).
-// Cloudflare runs `npx wrangler deploy` on each push, which publishes the
-// files in website/ to the "quire" Worker.
+// Cloudflare settings for the Quire website. Cloudflare runs `npx wrangler
+// deploy` on each push, which publishes the files in website/ to the "quire"
+// Worker. worker/index.js handles only /admin (the private control page) and
+// /api/; everything else is the static site, served as before.
 {
   "name": "quire",
+  "main": "worker/index.js",
   "compatibility_date": "2026-11-01",
   "assets": {
     "directory": "./website",
-    "not_found_handling": "404-page"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/admin", "/admin/*", "/api/*"]
+  },
+  // The control page's storage. Wrangler creates it on the first deploy and
+  // keeps it linked after that.
+  "kv_namespaces": [{ "binding": "ADMIN" }]
+  // Secrets, set in Cloudflare (Workers → quire → Settings → Variables and
+  // Secrets), never here: ADMIN_PASSWORD and AGENT_TOKEN. See marketing/SETUP.md.
 }

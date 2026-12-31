@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Quire control</title>
+<style>
+@font-face { font-family: "Libre Caslon Display"; src: url("/fonts/caslon-display.woff2") format("woff2"); }
+@font-face { font-family: "Libre Franklin"; src: url("/fonts/franklin.woff2") format("woff2"); font-weight: 100 900; }
+:root { color-scheme: dark; --bg: #0E0D0B; --surface: #191714; --raised: #221F1B; --line: #2E2B26; --ink: #F2EDE3; --ink2: #DDD6C9; --ink3: #B9B2A5; --accent: #DC6E78; --deep: #7A1F2B; --ok: #8FBF8F; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 "Libre Franklin", system-ui, sans-serif; overflow-x: clip; }
+h1, h2 { font-family: "Libre Caslon Display", Georgia, serif; font-weight: 400; margin: 0; line-height: 1.08; }
+h1 { font-size: 34px; }
+h2 { font-size: 26px; }
+p { margin: 0; }
+a { color: var(--ink); text-underline-offset: 3px; }
+a:hover { color: var(--accent); }
+button, select, textarea, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 0 16px; }
+
+header { border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 5; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0 8px; }
+.top form { margin: 0; }
+nav { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+nav a { flex: none; text-decoration: none; padding: 10px 14px; border-radius: 999px; color: var(--ink2); min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+nav a[aria-current="page"] { background: var(--raised); color: var(--ink); }
+.count { background: var(--deep); color: var(--ink); border-radius: 999px; font-size: 13px; padding: 0 8px; font-weight: 600; }
+.count:empty { display: none; }
+
+main { padding: 20px 0 80px; }
+section[hidden] { display: none; }
+.lede { color: var(--ink2); margin: 6px 0 18px; max-width: 62ch; }
+
+.btn { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-weight: 600; }
+.btn:hover { border-color: var(--ink3); }
+.btn.primary { background: var(--deep); border-color: var(--deep); }
+.btn.primary:hover { border-color: var(--accent); }
+.btn.quiet { background: transparent; }
+.btn[disabled] { opacity: .5; cursor: default; }
+.filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+.filters button { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink2); cursor: pointer; }
+.filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 12px; color: var(--ink3); font-size: 14px; align-items: center; }
+.kind { color: var(--accent); font-weight: 600; }
+.status { border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; }
+.status.approved, .status.published { color: var(--ok); border-color: #3b4f3b; }
+.status.changes { color: var(--accent); border-color: var(--deep); }
+.card h3 { margin: 0; font: 400 22px/1.2 "Libre Caslon Display", Georgia, serif; }
+.notes { color: var(--ink2); font-size: 15px; }
+
+.media { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; }
+.media > * { flex: none; scroll-snap-align: start; border-radius: 10px; background: #000; max-height: 460px; width: auto; max-width: 85%; }
+.media img, .media video { display: block; height: 420px; width: auto; max-width: 100%; object-fit: contain; border-radius: 10px; }
+.media a.file { display: flex; align-items: center; padding: 16px; background: var(--raised); height: auto; }
+
+.text { white-space: pre-wrap; background: var(--raised); border-radius: 10px; padding: 14px; max-height: 340px; overflow: auto; font-size: 15px; }
+.chans { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.chans button { flex: none; min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--ink2); cursor: pointer; font-size: 14px; }
+.chans button[aria-pressed="true"] { border-color: var(--accent); color: var(--ink); }
+textarea { width: 100%; min-height: 130px; resize: vertical; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 16px; line-height: 1.5; }
+.chars { color: var(--ink3); font-size: 13px; text-align: right; }
+.chars.over { color: var(--accent); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.links a { margin-right: 12px; }
+.history { color: var(--ink3); font-size: 13px; }
+.history summary { cursor: pointer; }
+
+.empty { border: 1px dashed var(--line); border-radius: 14px; padding: 28px 20px; color: var(--ink2); text-align: center; }
+
+.log { list-style: none; padding: 0; margin: 0; }
+.log li { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.log time { color: var(--ink3); font-size: 14px; }
+.who { color: var(--accent); font-weight: 600; margin-right: 6px; }
+
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.figure { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.figure b { display: block; font: 400 34px/1.1 "Libre Caslon Display", Georgia, serif; }
+.figure span { color: var(--ink2); font-size: 14px; }
+.figure em { font-style: normal; color: var(--ok); font-size: 14px; }
+.figure em.down { color: var(--accent); }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 10px 8px; border-top: 1px solid var(--line); }
+th { color: var(--ink3); font-weight: 500; }
+td.n { text-align: right; font-variant-numeric: tabular-nums; }
+
+.ask { display: grid; gap: 10px; margin-bottom: 24px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+select { min-height: 44px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); padding: 0 12px; font-size: 16px; }
+.reply { border-left: 2px solid var(--accent); padding-left: 12px; color: var(--ink2); white-space: pre-wrap; }
+
+.setting { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
+.setting p { color: var(--ink2); font-size: 14px; }
+.switch { position: relative; flex: none; width: 52px; height: 32px; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--line); transition: background .15s; pointer-events: none; }
+.switch span::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); transition: transform .15s; }
+.switch input:checked + span { background: var(--deep); }
+.switch input:checked + span::after { transform: translateX(20px); }
+.switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.show { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (max-width: 600px) { .media img, .media video { height: 360px; } .log li { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <h1>Quire control</h1>
+      <form method="post" action="/admin/logout"><button class="btn quiet" type="submit">Sign out</button></form>
+    </div>
+    <nav aria-label="Sections">
+      <a href="#queue">To approve <span class="count" id="waiting"></span></a>
+      <a href="#activity">Activity</a>
+      <a href="#numbers">Numbers</a>
+      <a href="#ask">Ask the agents</a>
+      <a href="#settings">Settings</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="queue-view">
+    <h2>To approve</h2>
+    <p class="lede">What the agents have made. Edit a caption if you like, then approve it and the marketing agent posts it on its next run. Ask for changes and it redoes it.</p>
+    <div class="filters" role="group" aria-label="Show">
+      <button type="button" data-filter="pending,changes" aria-pressed="true">Waiting</button>
+      <button type="button" data-filter="approved,scheduled">Approved</button>
+      <button type="button" data-filter="published">Published</button>
+      <button type="button" data-filter="rejected">Skipped</button>
+      <button type="button" data-filter="">All</button>
+    </div>
+    <div id="items"><p class="empty">Loading…</p></div>
+  </section>
+
+  <section id="activity-view" hidden>
+    <h2>Activity</h2>
+    <p class="lede">Everything the developer and marketing agents did, newest first.</p>
+    <ul class="log" id="log"></ul>
+  </section>
+
+  <section id="numbers-view" hidden>
+    <h2>Numbers</h2>
+    <p class="lede" id="stats-updated">The agents update these each day.</p>
+    <div class="figures" id="figures"></div>
+    <div id="stat-tables"></div>
+  </section>
+
+  <section id="ask-view" hidden>
+    <h2>Ask the agents</h2>
+    <p class="lede">Anything you want done: a post about an upcoming event, a bug you noticed, a feature idea. The agent picks it up on its next run and replies here.</p>
+    <form class="ask" id="ask-form">
+      <label for="ask-text" class="lede" style="margin:0">What would you like?</label>
+      <textarea id="ask-text" required placeholder="e.g. Make some posts for choirs getting ready for Easter"></textarea>
+      <div class="row">
+        <label for="ask-agent">For</label>
+        <select id="ask-agent">
+          <option value="marketing">Marketing</option>
+          <option value="developer">Developer</option>
+        </select>
+        <button class="btn primary" type="submit">Send</button>
+      </div>
+    </form>
+    <div id="asks"></div>
+  </section>
+
+  <section id="settings-view" hidden>
+    <h2>Settings</h2>
+    <p class="lede">Autopilot lets an agent go ahead without asking. Leave these off until you trust what it makes.</p>
+    <div id="settings"></div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const safeURL = u => /^https:\/\//.test(u) || /^\/api\/media\//.test(u) ? u : "";
+
+  const KINDS = { post: "Social post", carousel: "Carousel", video: "Video", article: "Website article", email: "Email", reply: "Reply", listing: "App Store listing", release: "Release", note: "Note" };
+  const CHANNELS = { instagram: ["Instagram", 2200], tiktok: ["TikTok", 2200], youtube: ["YouTube Shorts", 5000], facebook: ["Facebook", 5000], threads: ["Threads", 500], x: ["X", 280], bluesky: ["Bluesky", 300], pinterest: ["Pinterest", 500], linkedin: ["LinkedIn", 3000], reddit: ["Reddit (you post)", 10000], email: ["Email", 10000], appstore: ["App Store", 4000] };
+  const SETTINGS = [
+    ["paused.marketing", "Pause the marketing agent", "It stops making and posting anything until you turn this off."],
+    ["paused.developer", "Pause the developer agent", "It stops changing the app and sending TestFlight builds."],
+    ["autopilot.social", "Post routine social posts without asking", "Everyday posts go out on their own. New kinds of post and anything about a new feature still come here first."],
+    ["autopilot.articles", "Publish website articles without asking", ""],
+    ["autopilot.reviewReplies", "Reply to App Store reviews without asking", "Replies to 4 and 5 star reviews only; anything critical still comes here."],
+    ["autopilot.testflight", "Send passing builds to TestFlight without asking", "The developer agent sends a build when a fix passes all its tests. App Store submission always needs you."],
+  ];
+
+  let filter = "pending,changes";
+  let items = [];
+  let settings = {};
+
+  async function call(path, options = {}) {
+    const response = await fetch("/api/" + path, { ...options, headers: { "Content-Type": "application/json", ...(options.headers || {}) } });
+    if (response.status === 401) { location.reload(); throw new Error("Signed out"); }
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.error || response.statusText);
+    return body;
+  }
+
+  function toast(text) {
+    const t = $("toast");
+    t.textContent = text;
+    t.classList.add("show");
+    clearTimeout(t.timer);
+    t.timer = setTimeout(() => t.classList.remove("show"), 2200);
+  }
+
+  const when = iso => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
+    const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    if (days === 0) return "Today " + time;
+    if (days === 1) return "Yesterday " + time;
+    return d.toLocaleDateString([], { day: "numeric", month: "short" }) + " " + time;
+  };
+
+  // ---------- queue ----------
+
+  function mediaHTML(item) {
+    if (!item.media?.length) return "";
+    return `<div class="media">${item.media.map(m => {
+      const url = safeURL(typeof m === "string" ? "/api/media/" + encodeURIComponent(m) : m.url);
+      const name = typeof m === "string" ? m : m.name || "";
+      if (!url) return "";
+      if (/\.(mp4|webm|mov)$/i.test(name)) return `<video src="${esc(url)}" controls playsinline preload="metadata"></video>`;
+      if (/\.(png|jpe?g|webp|gif)$/i.test(name)) return `<img src="${esc(url)}" alt="" loading="lazy">`;
+      return `<a class="file" href="${esc(url)}">${esc(name)}</a>`;
+    }).join("")}</div>`;
+  }
+
+  function itemHTML(item) {
+    const chans = Object.keys(item.captions || {});
+    const first = chans[0];
+    const waiting = item.status === "pending" || item.status === "changes";
+    return `<article class="card" data-id="${esc(item.id)}">
+      <div class="meta">
+        <span class="kind">${esc(KINDS[item.kind] || item.kind)}</span>
+        <span>${esc(item.agent)}</span>
+        <span>${esc(when(item.updated || item.created))}</span>
+        <span class="status ${esc(item.status)}">${esc(item.status === "pending" ? "waiting" : item.status === "changes" ? "changes asked" : item.status)}</span>
+        ${item.when ? `<span>Goes out ${esc(item.when)}</span>` : ""}
+      </div>
+      <h3>${esc(item.title)}</h3>
+      ${item.notes ? `<p class="notes">${esc(item.notes)}</p>` : ""}
+      ${mediaHTML(item)}
+      ${item.body ? `<div class="text">${esc(item.body)}</div>` : ""}
+      ${chans.length ? `
+        <div class="chans" role="group" aria-label="Caption for">${chans.map(c => `<button type="button" data-chan="${esc(c)}" aria-pressed="${c === first}">${esc(CHANNELS[c]?.[0] || c)}</button>`).join("")}</div>
+        <textarea data-caption="${esc(first)}" aria-label="Caption" ${waiting ? "" : "readonly"}>${esc(item.captions[first])}</textarea>
+        <div class="chars"></div>` : ""}
+      ${item.published?.length || item.links?.length ? `<div class="links">${[...(item.published || []), ...(item.links || [])].map(l => safeURL(l.url) ? `<a href="${esc(l.url)}">${esc(l.label || l.url)}</a>` : "").join("")}</div>` : ""}
+      <div class="actions">
+        ${waiting ? `<button class="btn primary" data-act="approve">Approve</button><button class="btn" data-act="changes">Ask for changes</button><button class="btn quiet" data-act="reject">Skip</button>`
+          : item.status === "approved" ? `<button class="btn quiet" data-act="pending">Undo approval</button>`
+          : item.status === "rejected" ? `<button class="btn quiet" data-act="pending">Bring back</button>` : ""}
+      </div>
+      ${item.history?.length ? `<details class="history"><summary>History</summary>${item.history.map(h => `<div>${esc(when(h.at))} · ${esc(h.who)} · ${esc(h.text)}</div>`).join("")}</details>` : ""}
+    </article>`;
+  }
+
+  function counter(card) {
+    const area = card.querySelector("textarea[data-caption]");
+    const out = card.querySelector(".chars");
+    if (!area || !out) return;
+    const limit = CHANNELS[area.dataset.caption]?.[1];
+    out.textContent = limit ? `${area.value.length} / ${limit}` : `${area.value.length}`;
+    out.classList.toggle("over", !!limit && area.value.length > limit);
+  }
+
+  function drawItems() {
+    const shown = filter ? items.filter(i => filter.split(",").includes(i.status)) : items;
+    $("items").innerHTML = shown.length ? shown.map(itemHTML).join("")
+      : `<p class="empty">${filter.startsWith("pending") ? "Nothing waiting. The agents add things here as they make them." : "Nothing here yet."}</p>`;
+    document.querySelectorAll("#items .card").forEach(counter);
+    $("waiting").textContent = items.filter(i => i.status === "pending" || i.status === "changes").length || "";
+  }
+
+  async function loadItems() {
+    try { items = (await call("items")).items; drawItems(); }
+    catch (e) { $("items").innerHTML = `<p class="empty">Couldn't load: ${esc(e.message)}</p>`; }
+  }
+
+  $("items").addEventListener("click", async event => {
+    const card = event.target.closest(".card");
+    if (!card) return;
+    const item = items.find(i => i.id === card.dataset.id);
+    const chan = event.target.closest("[data-chan]");
+    const area = card.querySelector("textarea[data-caption]");
+    if (chan) {
+      if (area) item.captions[area.dataset.caption] = area.value;
+      card.querySelectorAll("[data-chan]").forEach(b => b.setAttribute("aria-pressed", b === chan));
+      area.dataset.caption = chan.dataset.chan;
+      area.value = item.captions[chan.dataset.chan] || "";
+      counter(card);
+      return;
+    }
+    const act = event.target.closest("[data-act]")?.dataset.act;
+    if (!act) return;
+    if (area) item.captions[area.dataset.caption] = area.value;
+    let comment = "";
+    if (act === "changes") {
+      const box = card.querySelector(".change-note");
+      if (!box) {
+        card.querySelector(".actions").insertAdjacentHTML("beforebegin", `<textarea class="change-note" aria-label="What should change?" placeholder="What should change?"></textarea>`);
+        card.querySelector(".change-note").focus();
+        event.target.textContent = "Send for changes";
+        return;
+      }
+      comment = box.value.trim();
+      if (!comment) { box.focus(); return; }
+    }
+    const status = { approve: "approved", changes: "changes", reject: "rejected", pending: "pending" }[act];
+    event.target.disabled = true;
+    try {
+      const updated = await call("items/" + encodeURIComponent(item.id), { method: "PATCH", body: JSON.stringify({ status, captions: item.captions, comment: comment || undefined }) });
+      Object.assign(item, updated);
+      drawItems();
+      toast({ approved: "Approved", changes: "Sent back for changes", rejected: "Skipped", pending: "Back in the queue" }[status]);
+    } catch (e) { event.target.disabled = false; toast("Couldn't save: " + e.message); }
+  });
+
+  $("items").addEventListener("input", event => {
+    const card = event.target.closest(".card");
+    if (card && event.target.matches("textarea[data-caption]")) counter(card);
+  });
+
+  document.querySelector(".filters").addEventListener("click", event => {
+    const b = event.target.closest("[data-filter]");
+    if (!b) return;
+    filter = b.dataset.filter;
+    document.querySelectorAll(".filters button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    drawItems();
+  });
+
+  // ---------- activity ----------
+
+  async function loadLog() {
+    try {
+      const { entries } = await call("log");
+      $("log").innerHTML = entries.length ? entries.map(e => `<li><time>${esc(when(e.at))}</time><div><span class="who">${esc(e.agent)}</span>${esc(e.text)}${safeURL(e.link) ? ` <a href="${esc(e.link)}">Open</a>` : ""}</div></li>`).join("")
+        : `<li><span></span><p class="empty">No activity yet.</p></li>`;
+    } catch (e) { $("log").innerHTML = `<li><span></span><p>${esc(e.message)}</p></li>`; }
+  }
+
+  // ---------- numbers ----------
+  // stats: { updated, figures: [{label, value, change, note}], tables: [{title, columns: [...], rows: [[...]]}], notes }
+
+  async function loadStats() {
+    try {
+      const s = await call("stats");
+      $("stats-updated").textContent = s.updated ? `Updated ${when(s.updated)}${s.notes ? ". " + s.notes : ""}` : "The agents haven't reported any numbers yet.";
+      $("figures").innerHTML = (s.figures || []).map(f => {
+        const change = String(f.change ?? "");
+        return `<div class="figure"><b>${esc(f.value)}</b><span>${esc(f.label)}</span>${change ? ` <em class="${change.startsWith("-") ? "down" : ""}">${esc(change)}</em>` : ""}${f.note ? `<span style="display:block">${esc(f.note)}</span>` : ""}</div>`;
+      }).join("");
+      $("stat-tables").innerHTML = (s.tables || []).map(t => `<h3 style="font:400 20px 'Libre Caslon Display',serif;margin:18px 0 6px">${esc(t.title)}</h3><table><thead><tr>${(t.columns || []).map((c, i) => `<th${i ? ' class="n"' : ""}>${esc(c)}</th>`).join("")}</tr></thead><tbody>${(t.rows || []).map(r => `<tr>${r.map((c, i) => `<td${i ? ' class="n"' : ""}>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`).join("");
+    } catch (e) { $("stats-updated").textContent = e.message; }
+  }
+
+  // ---------- asks ----------
+
+  async function loadAsks() {
+    try {
+      const { asks } = await call("asks");
+      $("asks").innerHTML = asks.map(a => `<article class="card" data-ask="${esc(a.id)}">
+        <div class="meta"><span class="kind">For ${esc(a.agent)}</span><span>${esc(when(a.created))}</span><span class="status ${a.status === "done" ? "published" : ""}">${esc(a.status)}</span></div>
+        <p>${esc(a.text)}</p>
+        ${a.reply ? `<p class="reply">${esc(a.reply)}</p>` : ""}
+        <div class="actions">${a.status !== "done" ? `<button class="btn quiet" data-ask-act="done">Mark done</button>` : ""}<button class="btn quiet" data-ask-act="delete">Delete</button></div>
+      </article>`).join("");
+    } catch (e) { $("asks").textContent = e.message; }
+  }
+
+  $("ask-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const text = $("ask-text").value.trim();
+    if (!text) return;
+    try {
+      await call("asks", { method: "POST", body: JSON.stringify({ text, agent: $("ask-agent").value }) });
+      $("ask-text").value = "";
+      toast("Sent");
+      loadAsks();
+    } catch (e) { toast("Couldn't send: " + e.message); }
+  });
+
+  $("asks").addEventListener("click", async event => {
+    const act = event.target.closest("[data-ask-act]")?.dataset.askAct;
+    const id = event.target.closest("[data-ask]")?.dataset.ask;
+    if (!act || !id) return;
+    try {
+      if (act === "delete") await call("asks/" + encodeURIComponent(id), { method: "DELETE" });
+      else await call("asks/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify({ status: "done" }) });
+      loadAsks();
+    } catch (e) { toast(e.message); }
+  });
+
+  // ---------- settings ----------
+
+  const read = path => path.split(".").reduce((o, k) => o?.[k], settings);
+
+  async function loadSettings() {
+    try { settings = await call("settings"); } catch { settings = {}; }
+    $("settings").innerHTML = SETTINGS.map(([path, title, note]) => `<div class="setting">
+      <div><label for="s-${esc(path)}">${esc(title)}</label>${note ? `<p>${esc(note)}</p>` : ""}</div>
+      <span class="switch"><input type="checkbox" id="s-${esc(path)}" data-path="${esc(path)}" ${read(path) ? "checked" : ""}><span></span></span>
+    </div>`).join("");
+  }
+
+  $("settings").addEventListener("change", async event => {
+    const path = event.target.dataset.path;
+    if (!path) return;
+    const [group, key] = path.split(".");
+    settings[group] = { ...(settings[group] || {}), [key]: event.target.checked };
+    try { settings = await call("settings", { method: "PUT", body: JSON.stringify(settings) }); toast("Saved"); }
+    catch (e) { event.target.checked = !event.target.checked; toast("Couldn't save: " + e.message); }
+  });
+
+  // ---------- views ----------
+
+  const VIEWS = { queue: loadItems, activity: loadLog, numbers: loadStats, ask: loadAsks, settings: loadSettings };
+  function route() {
+    const name = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "queue";
+    for (const v of Object.keys(VIEWS)) $(v + "-view").hidden = v !== name;
+    document.querySelectorAll("nav a").forEach(a => a.setAttribute("aria-current", a.getAttribute("href") === "#" + name ? "page" : "false"));
+    VIEWS[name]();
+  }
+  addEventListener("hashchange", route);
+  route();
+  if (location.hash.slice(1) !== "queue" && location.hash) loadItems();
+  setInterval(() => { if (!document.hidden && $("queue-view").hidden === false && !document.activeElement?.matches("textarea")) loadItems(); }, 60000);
+}
+</script>
+</body>
+</html>
