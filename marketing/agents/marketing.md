@@ -50,7 +50,7 @@ How to make a post or video:
    `node marketing/studio/stock.js photo|video "search words" --portrait` and
    use the printed path as the slide's `bg`. Pick warm, real musical scenes.
    Look at what you picked (open the image) before using it. If
-   PIXABAY_API_KEY isn't set, use marketing/assets/made/ backgrounds and
+   it can't find a Pixabay key, use marketing/assets/made/ backgrounds and
    screenshots instead, and say so in the log.
 3. Render: `node marketing/studio/render.js marketing/content/<folder>/spec.json`.
 4. Look at every slide and a few video frames yourself. Fix anything cramped,

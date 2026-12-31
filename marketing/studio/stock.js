@@ -9,9 +9,8 @@
 // Prints one line per file: its path (use it as "bg"), size, tags, and the
 // page it came from. Downloads are skipped when the file is already there.
 //
-// The key is the PIXABAY_API_KEY environment variable, set in the cloud
-// environment's settings (Pixabay takes the key in the URL, so the proxy
-// can't add it). Pixabay asks that files are downloaded, not hotlinked: they
+// The key is kept in the control page's private settings (keys.pixabay) and
+// read with the agent token; PIXABAY_API_KEY overrides it. Pixabay asks that files are downloaded, not hotlinked: they
 // are, into assets/stock/ (not committed).
 
 const fs = require("fs");
@@ -24,14 +23,10 @@ const query = args[1];
 const flag = name => args.includes("--" + name);
 const count = Math.max(3, Number(args[args.indexOf("--count") + 1]) || (kind === "video" ? 4 : 6));
 const orientation = flag("landscape") ? "horizontal" : flag("any") ? "all" : "vertical";
-const KEY = process.env.PIXABAY_API_KEY;
+let KEY = process.env.PIXABAY_API_KEY;
 
 if (!["photo", "video"].includes(kind) || !query) {
   console.error('Usage: node marketing/studio/stock.js photo|video "search words" [--portrait|--landscape|--any] [--count n]');
-  process.exit(1);
-}
-if (!KEY) {
-  console.error("PIXABAY_API_KEY isn't set. Add it in the cloud environment's settings (Environment variables); see marketing/SETUP.md. New sessions pick it up.");
   process.exit(1);
 }
 if (process.env.HTTPS_PROXY && !process.env.NODE_USE_ENV_PROXY) {
@@ -41,6 +36,13 @@ if (process.env.HTTPS_PROXY && !process.env.NODE_USE_ENV_PROXY) {
 }
 
 (async () => {
+  // The key lives in the control page's private settings (keys.pixabay), read
+  // with the agent token, unless PIXABAY_API_KEY is set.
+  if (!KEY) {
+    const r = await fetch("https://quiremusic.app/api/settings", { headers: { Authorization: "Bearer placeholder" } }).catch(() => null);
+    KEY = r?.ok ? (await r.json()).keys?.pixabay : null;
+  }
+  if (!KEY) { console.error("No Pixabay key: none in the control page's settings (keys.pixabay) or PIXABAY_API_KEY."); process.exit(1); }
   fs.mkdirSync(OUT, { recursive: true });
   const base = kind === "video" ? "https://pixabay.com/api/videos/" : "https://pixabay.com/api/";
   const params = new URLSearchParams({ key: KEY, q: query.slice(0, 100), per_page: String(count), safesearch: "true", order: "popular" });
