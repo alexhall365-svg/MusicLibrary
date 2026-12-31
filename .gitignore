@@ -8,3 +8,8 @@ build/
 Payload/
 *.ipa
 .DS_Store
+.dev.vars
+marketing/content/*/out/
+marketing/assets/stock/
+marketing/previews/
+.wrangler/

@@ -1,0 +1,53 @@
+{
+  "kind": "video",
+  "format": "story",
+  "title": "15-second tour: library, markings, setlists, groups",
+  "notes": "Vertical video for Reels, TikTok and Shorts. Silent: add a sound from the platform's library when posting (or the agent picks a free one).",
+  "slides": [
+    {
+      "layout": "hook",
+      "title": "All your sheet music. One app.",
+      "seconds": 2.5
+    },
+    {
+      "layout": "device",
+      "title": "Your whole library",
+      "image": "iphone-library-dark.png",
+      "seconds": 3,
+      "scroll": 0.12
+    },
+    {
+      "layout": "device",
+      "title": "Mark up with Apple Pencil",
+      "image": "iphone-reader-dark.png",
+      "seconds": 3
+    },
+    {
+      "layout": "device",
+      "title": "Setlists, in order",
+      "image": "iphone-setlist-dark.png",
+      "seconds": 3
+    },
+    {
+      "layout": "device",
+      "title": "Share with your choir",
+      "image": "iphone-groupmusic-dark.png",
+      "seconds": 3
+    },
+    {
+      "layout": "end",
+      "seconds": 2.5
+    }
+  ],
+  "captions": {
+    "instagram": "All your sheet music, in one app.\n\nLibrary, Apple Pencil markings, setlists, and sharing with your choir or band. Quire is free for iPad and iPhone.\n\nFree on the App Store, link in bio.\n\n#sheetmusic #choir #musicians #ipad #organist",
+    "tiktok": "All your sheet music, in one app. Library, markings, setlists and sharing with your choir. Free on the App Store. #sheetmusic #choir #musicians #ipad #organist",
+    "youtube": "Quire: a sheet music app for iPad and iPhone #shorts\n\nLibrary, Apple Pencil markings, setlists, and sharing with your choir or band. Quire is free for iPad and iPhone.\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "facebook": "All your sheet music, in one app.\n\nLibrary, Apple Pencil markings, setlists, and sharing with your choir or band. Quire is free for iPad and iPhone.\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "threads": "All your sheet music, in one app.\n\nLibrary, markings, setlists and sharing with your choir.\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "x": "All your sheet music, in one app. Library, markings, setlists and sharing with your choir.\n\nhttps://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "bluesky": "All your sheet music, in one app. Library, markings, setlists and sharing with your choir.\n\nquiremusic.app",
+    "pinterest": "Quire: a sheet music app for iPad and iPhone\n\nLibrary, markings, setlists and sharing with your choir. Quire is a free sheet music library app for iPad and iPhone. quiremusic.app",
+    "linkedin": "All your sheet music, in one app.\n\nLibrary, Apple Pencil markings, setlists, and sharing with your choir or band. Quire is free for iPad and iPhone.\n\nQuire is free on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070"
+  }
+}

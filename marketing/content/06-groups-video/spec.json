@@ -1,0 +1,54 @@
+{
+  "kind": "video",
+  "format": "story",
+  "title": "How the director gets music to the whole choir",
+  "notes": "Vertical video about groups, with a problem/solution hook.",
+  "slides": [
+    {
+      "layout": "hook",
+      "kicker": "Choir directors",
+      "title": "Stop emailing PDFs the night before rehearsal.",
+      "seconds": 3
+    },
+    {
+      "layout": "device",
+      "title": "Send one link",
+      "image": "iphone-groups-dark.png",
+      "seconds": 3
+    },
+    {
+      "layout": "device",
+      "title": "Everyone gets the music",
+      "image": "iphone-groupmusic-dark.png",
+      "seconds": 3
+    },
+    {
+      "layout": "device",
+      "title": "And the running order",
+      "image": "iphone-group-dark.png",
+      "seconds": 3
+    },
+    {
+      "layout": "device",
+      "title": "With your markings on every copy",
+      "image": "iphone-reader-dark.png",
+      "seconds": 3
+    },
+    {
+      "layout": "end",
+      "title": "Joining is free",
+      "seconds": 2.5
+    }
+  ],
+  "captions": {
+    "instagram": "Stop emailing PDFs the night before rehearsal.\n\nWith Quire, send your choir one link: everyone gets the music and the running order, with your markings on every copy. Works offline at rehearsal.\n\nJoining is free; hosting a group comes with Quire Pro.\n\nFree on the App Store, link in bio.\n\n#choir #choirdirector #choirlife #churchmusic #sheetmusic",
+    "tiktok": "Stop emailing PDFs the night before rehearsal. Send your choir one link: everyone gets the music, the order, and your markings. Free on the App Store. #choir #choirdirector #choirlife #churchmusic #sheetmusic",
+    "youtube": "Share sheet music with your whole choir #shorts\n\nWith Quire, send your choir one link: everyone gets the music and the running order, with your markings on every copy. Works offline at rehearsal.\n\nJoining is free; hosting a group comes with Quire Pro.\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "facebook": "Stop emailing PDFs the night before rehearsal.\n\nWith Quire, send your choir one link: everyone gets the music and the running order, with your markings on every copy. Works offline at rehearsal.\n\nJoining is free; hosting a group comes with Quire Pro.\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "threads": "Stop emailing PDFs the night before rehearsal.\n\nSend your choir one link: everyone gets the music, the order, and your markings.\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "x": "Stop emailing PDFs the night before rehearsal. Send your choir one link: everyone gets the music, the order, and your markings.\n\nhttps://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "bluesky": "Stop emailing PDFs the night before rehearsal. Send your choir one link: everyone gets the music, the order, and your markings.\n\nquiremusic.app",
+    "pinterest": "Share sheet music with your whole choir\n\nSend your choir one link: everyone gets the music, the order, and your markings. Quire is a free sheet music library app for iPad and iPhone. quiremusic.app",
+    "linkedin": "Stop emailing PDFs the night before rehearsal.\n\nWith Quire, send your choir one link: everyone gets the music and the running order, with your markings on every copy. Works offline at rehearsal.\n\nJoining is free; hosting a group comes with Quire Pro.\n\nQuire is free on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070"
+  }
+}

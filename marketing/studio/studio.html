@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quire studio</title>
+<!--
+  Lays out one social post slide or one video frame from a spec (see
+  marketing/README.md). render.js loads this page, sets window.SPEC, then calls
+  show(slideIndex) for images or seek(seconds) for each video frame.
+-->
+<style>
+@font-face { font-family: "Caslon Display"; src: url("../../website/fonts/caslon-display.woff2") format("woff2"); }
+@font-face { font-family: "Caslon Text"; src: url("../../website/fonts/caslon-text.woff2") format("woff2"); }
+@font-face { font-family: "Franklin"; src: url("../../website/fonts/franklin.woff2") format("woff2"); font-weight: 100 900; }
+:root { --bg: #0E0D0C; --ink: #F2EDE3; --ink2: #C9C1B3; --accent: #DC6E78; --deep: #7A1F2B; --line: #2E2B26; }
+* { box-sizing: border-box; margin: 0; }
+html, body { background: var(--bg); color: var(--ink); overflow: hidden; }
+#frame { position: relative; overflow: hidden; background: var(--bg); font-family: "Franklin", system-ui, sans-serif; }
+.copy { position: absolute; left: 7%; right: 7%; }
+.copy.center { top: 0; bottom: 9%; display: flex; flex-direction: column; justify-content: center; }
+h1 { font-family: "Caslon Display", Georgia, serif; font-weight: 400; line-height: 1.04; letter-spacing: -0.01em; }
+p.sub { color: var(--ink2); line-height: 1.4; margin-top: 0.6em; }
+.kicker { color: var(--accent); font-weight: 600; letter-spacing: 0.02em; margin-bottom: 0.7em; }
+.device { position: absolute; background: #050505; border: 2px solid #3a3732; box-shadow: 0 40px 120px rgba(0,0,0,.6); overflow: hidden; }
+.device img { display: block; width: 100%; height: auto; }
+.list { list-style: none; padding: 0; margin-top: 1.2em; }
+.list li { padding: 0.55em 0; border-top: 2px solid var(--line); color: var(--ink); line-height: 1.3; }
+.list li:first-child { border-top-color: var(--ink2); }
+.wordmark { font-family: "Caslon Display", Georgia, serif; }
+.cta { display: inline-block; background: var(--deep); color: var(--ink); font-weight: 600; border-radius: 0.5em; padding: 0.55em 0.9em; margin-top: 1em; }
+.foot { position: absolute; left: 7%; right: 7%; bottom: 3.2%; display: flex; justify-content: space-between; align-items: baseline; color: var(--ink2); }
+.foot .wordmark { color: var(--ink); }
+.counter { font-variant-numeric: tabular-nums; }
+/* Full-bleed photo or video behind the words */
+.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.15) 0%, rgba(0,0,0,.05) 35%, rgba(0,0,0,.72) 72%, rgba(0,0,0,.88) 100%); }
+.shade.top { background: linear-gradient(180deg, rgba(0,0,0,.7) 0%, rgba(0,0,0,.1) 40%, rgba(0,0,0,0) 100%); }
+.punch { font-family: "Franklin", system-ui, sans-serif; font-weight: 850; text-transform: uppercase; line-height: 0.98; letter-spacing: -0.01em; text-shadow: 0 2px 30px rgba(0,0,0,.45); }
+.punch em, h1 em, .big em { font-style: normal; color: var(--accent); }
+.handle { font-weight: 700; color: rgba(242,237,227,.85); letter-spacing: .04em; margin-bottom: .5em; }
+/* POV: white caption boxes, like a phone video caption */
+.pov { position: absolute; left: 8%; right: 8%; text-align: center; }
+.pov span { display: inline; background: #fff; color: #111; font-weight: 650; line-height: 1.5; padding: .12em .35em; border-radius: .25em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+/* Solid colour cards: tips and one-liners */
+.card { position: absolute; inset: 0; padding: 9% 8%; display: flex; flex-direction: column; justify-content: center; }
+.card.red { background: var(--deep); }
+.card.paper { background: #F2EDE3; color: #1A1714; }
+.card.paper .sub, .card.paper .num { color: #5B534A; }
+.card.paper em { color: var(--deep); }
+.num { font-family: "Caslon Display", Georgia, serif; color: var(--accent); line-height: 1; }
+.card.red .num, .card.red em { color: #F6C9CD; }
+.big { font-family: "Caslon Display", Georgia, serif; line-height: 1.06; }
+
+</style>
+</head>
+<body>
+<div id="frame"></div>
+<script>
+{
+  const SHOTS = "../../Screenshots/app-store/1.2.0/";
+  const frame = document.getElementById("frame");
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const ease = t => 1 - Math.pow(1 - Math.min(Math.max(t, 0), 1), 3);
+
+  // Sizes in px for the frame; everything else scales from the frame width.
+  const FORMATS = { portrait: [1080, 1350], story: [1080, 1920], square: [1080, 1080], wide: [1600, 900] };
+
+  function size() {
+    const [w, h] = FORMATS[window.SPEC.format || "portrait"];
+    frame.style.width = w + "px";
+    frame.style.height = h + "px";
+    frame.style.fontSize = (w / 1080 * 40) + "px"; // 1em = 40px at 1080 wide
+    return [w, h];
+  }
+
+  // A device frame holding a screenshot. `place` is {x, y, w} in % of the frame
+  // width/height; y may go past 100 so the device runs off the bottom.
+  function device(slide, place) {
+    const ipad = (slide.image || "").startsWith("ipad");
+    const radius = ipad ? 3.2 : 5.5; // % of device width
+    return `<div class="device" data-role="device" style="left:${place.x}%;top:${place.y}%;width:${place.w}%;border-radius:${radius * place.w / 100}em;padding:${ipad ? 0.9 : 0.7}%">
+      <img src="${SHOTS + esc(slide.image)}" style="border-radius:${(radius - 0.6) * place.w / 100}em" alt=""></div>`;
+  }
+
+  function foot(slide, index, total) {
+    if (slide.layout === "end" || slide.image || slide.bg) return "";
+    const count = total > 1 && window.SPEC.kind === "carousel" ? `<span class="counter">${index + 1} / ${total}</span>` : "<span></span>";
+    const paper = slide.color === "paper" || (slide.layout === "line" && !slide.color);
+    return `<div class="foot" style="font-size:0.6em;${paper ? "color:#5B534A" : ""}"><span class="wordmark" style="font-size:1.5em;${paper ? "color:#1A1714" : ""}">Quire</span>${count}</div>`;
+  }
+
+  // *word* in a title is set in the accent colour.
+  const rich = s => esc(s).replace(/\*([^*]+)\*/g, "<em>$1</em>");
+  const ASSETS = "../../";
+  const bg = s => {
+    if (!s.bg) return "";
+    const src = ASSETS + esc(s.bg);
+    return /\.(mp4|mov|webm)$/i.test(s.bg)
+      ? `<video class="bg" data-role="bgvideo" src="${src}" muted playsinline preload="auto" style="object-position:${esc(s.focus || "50% 50%")}"></video>`
+      : `<img class="bg" data-role="bg" src="${src}" alt="" style="object-position:${esc(s.focus || "50% 50%")}">`;
+  };
+
+  // Each layout returns HTML; elements with data-role get animated in videos.
+  const LAYOUTS = {
+    hook: (s, [w, h]) => {
+      const tall = h / w > 1.5;
+      const alone = !s.image;
+      return `<div class="copy${alone ? " center" : ""}" data-role="copy" style="${alone ? "" : `top:${tall ? 9 : 7}%`}">
+          ${s.kicker ? `<div class="kicker" style="font-size:${alone ? 0.9 : 0.7}em">${esc(s.kicker)}</div>` : ""}
+          <h1 style="font-size:${s.size || (alone ? 3.3 : tall ? 2.6 : 2.3)}em">${esc(s.title)}</h1>
+          ${s.body ? `<p class="sub" style="font-size:0.85em">${esc(s.body)}</p>` : ""}
+        </div>` + (s.image ? device(s, s.image.startsWith("ipad") ? { x: 7, y: tall ? 36 : 40, w: 86 } : { x: 19, y: tall ? 34 : 37, w: 62 }) : "");
+    },
+    device: (s, [w, h]) => {
+      const tall = h / w > 1.5;
+      const ipad = (s.image || "").startsWith("ipad");
+      return `<div class="copy" data-role="copy" style="top:${tall ? 8 : 6}%">
+          <h1 style="font-size:${s.size || 1.7}em">${esc(s.title)}</h1>
+          ${s.body ? `<p class="sub" style="font-size:0.8em">${esc(s.body)}</p>` : ""}
+        </div>` + device(s, ipad ? { x: 5, y: tall ? 24 : 26, w: 90 } : { x: 16, y: tall ? 23 : 24, w: 68 });
+    },
+    list: s => `<div class="copy center" data-role="copy">
+          <h1 style="font-size:${s.size || 2.4}em">${esc(s.title)}</h1>
+          <ul class="list" style="font-size:1.3em">${(s.items || []).map(i => `<li>${esc(i)}</li>`).join("")}</ul>
+        </div>`,
+    // Big words over a full-bleed photo or video.
+    photo: (s, [w, h]) => {
+      const up = s.position === "top";
+      return bg(s) + `<div class="shade${up ? " top" : ""}"></div>
+        <div class="copy" data-role="copy" style="${up ? "top:8%" : "bottom:9%"}">
+          <div class="handle" style="font-size:0.55em">@QUIREMUSIC</div>
+          <div class="punch" style="font-size:${s.size || (h / w > 1.5 ? 2.3 : 2)}em">${rich(s.title)}</div>
+          ${s.body ? `<p class="sub" style="font-size:0.8em;color:#E6E0D5">${esc(s.body)}</p>` : ""}
+        </div>`;
+    },
+    // A phone-video caption over footage.
+    pov: (s, [w, h]) => bg(s) + `<div class="pov" data-role="copy" style="top:${s.top ?? 12}%;font-size:${s.size || 0.95}em"><span>${esc(s.title)}</span></div>`,
+    // A numbered tip on a solid colour.
+    tip: s => `<div class="card ${esc(s.color || "dark")}" data-role="copy">
+        ${s.number ? `<div class="num" style="font-size:3.2em">${esc(s.number)}</div>` : ""}
+        <h1 style="font-size:${s.size || 2.6}em;margin-top:.3em">${rich(s.title)}</h1>
+        ${s.body ? `<p class="sub" style="font-size:0.95em;margin-top:.9em">${esc(s.body)}</p>` : ""}
+      </div>`,
+    // One big line: a relatable moment, a question, a quote.
+    line: s => `<div class="card ${esc(s.color || "paper")}" data-role="copy">
+        <div class="big" style="font-size:${s.size || 2.6}em">${rich(s.title)}</div>
+        ${s.body ? `<p class="sub" style="font-size:0.9em;margin-top:1em">${esc(s.body)}</p>` : ""}
+      </div>`,
+    end: (s, [w, h]) => `<div class="copy" data-role="copy" style="top:${h / w > 1.5 ? 34 : 28}%;text-align:center">
+          <div class="wordmark" style="font-size:3.6em;line-height:1">Quire</div>
+          <p class="sub" style="font-size:0.9em">${esc(s.body || "A sheet music library for iPad and iPhone")}</p>
+          <div class="cta" style="font-size:0.85em">${esc(s.title || "Free on the App Store")}</div>
+          <p class="sub" style="font-size:0.65em;margin-top:1.4em">${esc(s.small || "quiremusic.app")}</p>
+        </div>`,
+  };
+
+  function draw(index) {
+    const spec = window.SPEC;
+    const dims = size();
+    const slide = spec.slides[index];
+    frame.innerHTML = LAYOUTS[slide.layout || "device"](slide, dims) + foot(slide, index, spec.slides.length);
+    return slide;
+  }
+
+  // Images: draw slide `index` and resolve when its pictures and fonts are ready.
+  window.show = async index => {
+    draw(index);
+    await document.fonts.ready;
+    await Promise.all([...frame.querySelectorAll("img")].map(i => i.decode().catch(() => {})));
+    await Promise.all([...frame.querySelectorAll("video")].map(v => v.readyState >= 2 ? 0 : new Promise(r => { v.onloadeddata = r; v.onerror = r; })));
+  };
+
+  // Videos: slides play in turn, each for its `seconds` (default 3). Copy
+  // slides up and fades in; the device rises, then drifts slowly (or scrolls a
+  // tall screenshot when `scroll` is set, as a fraction of its height).
+  let current = -1;
+  window.duration = () => window.SPEC.slides.reduce((t, s) => t + (s.seconds || 3), 0);
+  window.seek = async t => {
+    const slides = window.SPEC.slides;
+    let start = 0, index = 0;
+    while (index < slides.length - 1 && t >= start + (slides[index].seconds || 3)) { start += slides[index].seconds || 3; index++; }
+    const local = t - start, slide = slides[index];
+    if (index !== current) { await window.show(index); current = index; }
+    const copy = frame.querySelector('[data-role="copy"]');
+    if (copy) {
+      const p = ease(local / 0.6);
+      copy.style.opacity = p;
+      copy.style.transform = `translateY(${(1 - p) * 1.2}em)`;
+    }
+    const still = frame.querySelector('[data-role="bg"]');
+    if (still) still.style.transform = `scale(${1.04 + 0.06 * local / (slide.seconds || 3)})`;
+    const clip = frame.querySelector('[data-role="bgvideo"]');
+    if (clip) {
+      const target = ((slide.start || 0) + local) % Math.max(clip.duration || 1, 0.1);
+      if (Math.abs(clip.currentTime - target) > 0.001) await new Promise(r => { clip.onseeked = r; clip.currentTime = target; setTimeout(r, 1500); });
+    }
+    const dev = frame.querySelector('[data-role="device"]');
+    if (dev) {
+      const rise = ease((local - 0.15) / 0.8);
+      const drift = local / (slide.seconds || 3);
+      dev.style.opacity = Math.min(1, rise * 1.4);
+      dev.style.transform = `translateY(${(1 - rise) * 6}em) scale(${1 + drift * 0.035})`;
+      dev.style.transformOrigin = "50% 20%";
+      const img = dev.querySelector("img");
+      if (slide.scroll && img) img.style.transform = `translateY(${-ease((local - 0.8) / ((slide.seconds || 3) - 1)) * slide.scroll * 100}%)`;
+    }
+  };
+}
+</script>
+</body>
+</html>

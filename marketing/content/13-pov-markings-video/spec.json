@@ -1,0 +1,44 @@
+{
+  "kind": "video",
+  "format": "story",
+  "title": "POV: the director's markings are already on your copy",
+  "notes": "POV-style vertical video: caption over a score close-up, then the app. Add a trending sound when posting.",
+  "slides": [
+    {
+      "layout": "pov",
+      "bg": "marketing/assets/made/score-closeup.jpg",
+      "title": "POV: the director's markings are already on your copy before rehearsal",
+      "seconds": 3.5,
+      "top": 14,
+      "size": 1.15
+    },
+    {
+      "layout": "device",
+      "title": "Breaths, cuts, dynamics",
+      "image": "iphone-reader-dark.png",
+      "seconds": 3
+    },
+    {
+      "layout": "device",
+      "title": "On everyone's music",
+      "image": "iphone-groupmusic-dark.png",
+      "seconds": 3
+    },
+    {
+      "layout": "end",
+      "title": "Joining is free",
+      "seconds": 2.5
+    }
+  ],
+  "captions": {
+    "instagram": "POV: the director's markings are already on your copy before rehearsal.\n\nIn a Quire group, the director's markings appear on every member's music. Members' own markings stay private.\n\nQuire keeps your music, markings and setlists on your iPad. Free on the App Store, link in bio.\n\n#choir #choirlife #choirdirector #sheetmusic #rehearsal",
+    "tiktok": "POV: the director's markings are already on your copy before rehearsal. The director's markings appear on every member's copy. #choir #choirlife #choirdirector #sheetmusic #rehearsal",
+    "youtube": "Director's markings on everyone's copy #shorts\n\nIn a Quire group, the director's markings appear on every member's music. Members' own markings stay private.\n\nQuire, free on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "facebook": "POV: the director's markings are already on your copy before rehearsal.\n\nIn a Quire group, the director's markings appear on every member's music. Members' own markings stay private.\n\nQuire, free on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "threads": "POV: the director's markings are already on your copy before rehearsal.\n\nThe director's markings appear on every member's copy.",
+    "x": "POV: the director's markings are already on your copy before rehearsal. The director's markings appear on every member's copy.",
+    "bluesky": "POV: the director's markings are already on your copy before rehearsal. The director's markings appear on every member's copy.",
+    "pinterest": "Director's markings on everyone's copy\n\nThe director's markings appear on every member's copy. From Quire, the sheet music library app. quiremusic.app",
+    "linkedin": "POV: the director's markings are already on your copy before rehearsal.\n\nIn a Quire group, the director's markings appear on every member's music. Members' own markings stay private."
+  }
+}

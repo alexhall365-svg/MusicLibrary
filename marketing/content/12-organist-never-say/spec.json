@@ -1,0 +1,48 @@
+{
+  "kind": "carousel",
+  "format": "portrait",
+  "title": "Things organists never say",
+  "notes": "Humour carousel for organists, ending on hands-free page turns.",
+  "slides": [
+    {
+      "layout": "line",
+      "title": "Things organists *never* say",
+      "color": "red"
+    },
+    {
+      "layout": "line",
+      "title": "“I'll just sight-read the voluntary.”",
+      "color": "paper"
+    },
+    {
+      "layout": "line",
+      "title": "“The hymn numbers were up in good time.”",
+      "color": "dark"
+    },
+    {
+      "layout": "line",
+      "title": "“Someone will turn pages for me.”",
+      "color": "paper"
+    },
+    {
+      "layout": "device",
+      "title": "Turn the page with your head instead",
+      "body": "Hands-free page turns in Quire.",
+      "image": "ipad-reader-dark.png"
+    },
+    {
+      "layout": "end"
+    }
+  ],
+  "captions": {
+    "instagram": "Things organists never say.\n\n\"I'll just sight-read the voluntary.\"\n\"The hymn numbers were up in good time.\"\n\"Someone will turn pages for me.\"\n\nFor that last one: Quire turns the page when you turn your head.\n\nQuire keeps your music, markings and setlists on your iPad. Free on the App Store, link in bio.\n\n#organist #organ #churchorganist #organistlife #churchmusic",
+    "tiktok": "Things organists never say. Including \"someone will turn pages for me\". Quire turns the page when you turn your head. #organist #organ #churchorganist #organistlife #churchmusic",
+    "youtube": "Things organists never say #shorts\n\n\"I'll just sight-read the voluntary.\"\n\"The hymn numbers were up in good time.\"\n\"Someone will turn pages for me.\"\n\nFor that last one: Quire turns the page when you turn your head.\n\nQuire, free on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "facebook": "Things organists never say.\n\n\"I'll just sight-read the voluntary.\"\n\"The hymn numbers were up in good time.\"\n\"Someone will turn pages for me.\"\n\nFor that last one: Quire turns the page when you turn your head.\n\nQuire, free on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "threads": "Things organists never say.\n\nIncluding \"someone will turn pages for me\". Quire turns the page when you turn your head.",
+    "x": "Things organists never say. Including \"someone will turn pages for me\". Quire turns the page when you turn your head.",
+    "bluesky": "Things organists never say. Including \"someone will turn pages for me\". Quire turns the page when you turn your head.",
+    "pinterest": "Things organists never say\n\nIncluding \"someone will turn pages for me\". Quire turns the page when you turn your head. From Quire, the sheet music library app. quiremusic.app",
+    "linkedin": "Things organists never say.\n\n\"I'll just sight-read the voluntary.\"\n\"The hymn numbers were up in good time.\"\n\"Someone will turn pages for me.\"\n\nFor that last one: Quire turns the page when you turn your head."
+  }
+}

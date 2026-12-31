@@ -1,0 +1,49 @@
+{
+  "kind": "carousel",
+  "format": "portrait",
+  "title": "A library that labels itself",
+  "notes": "Apple Intelligence labelling (Pro, on supported devices). Says both conditions, as the listing does.",
+  "slides": [
+    {
+      "layout": "hook",
+      "kicker": "Folders of PDFs called scan_0042?",
+      "title": "A music library that labels itself.",
+      "image": "iphone-aireview-dark.png"
+    },
+    {
+      "layout": "list",
+      "title": "Quire fills in",
+      "items": [
+        "Title and composer",
+        "Catalogue number",
+        "Voicing and key",
+        "Genre"
+      ]
+    },
+    {
+      "layout": "device",
+      "title": "Privately, on your device",
+      "body": "With Quire Pro, on devices with Apple Intelligence.",
+      "image": "iphone-aireview-dark.png"
+    },
+    {
+      "layout": "device",
+      "title": "Then browse by composer, genre or voicing",
+      "image": "ipad-library-dark.png"
+    },
+    {
+      "layout": "end"
+    }
+  ],
+  "captions": {
+    "instagram": "Got a folder of PDFs called scan_0042.pdf?\n\nQuire fills in title, composer, catalogue number, voicing, key and genre for you, privately on your device. Then browse your library by composer, genre or voicing.\n\nLabelling comes with Quire Pro, on devices with Apple Intelligence (iPhone 15 Pro or later, iPad with M1 or later).\n\nFree on the App Store, link in bio.\n\n#sheetmusic #choir #musicians #ipad #organist",
+    "tiktok": "Got a folder of PDFs called scan_0042.pdf? Quire fills in title, composer, voicing, key and genre for you, privately on your device (Pro, on devices with Apple Intelligence). Free on the App Store. #sheetmusic #choir #musicians #ipad #organist",
+    "youtube": "Organise your sheet music PDFs automatically #shorts\n\nQuire fills in title, composer, catalogue number, voicing, key and genre for you, privately on your device. Then browse your library by composer, genre or voicing.\n\nLabelling comes with Quire Pro, on devices with Apple Intelligence (iPhone 15 Pro or later, iPad with M1 or later).\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "facebook": "Got a folder of PDFs called scan_0042.pdf?\n\nQuire fills in title, composer, catalogue number, voicing, key and genre for you, privately on your device. Then browse your library by composer, genre or voicing.\n\nLabelling comes with Quire Pro, on devices with Apple Intelligence (iPhone 15 Pro or later, iPad with M1 or later).\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "threads": "Got a folder of PDFs called scan_0042.pdf?\n\nQuire fills in title, composer, voicing, key and genre for you, privately on your device (Pro, on devices with Apple Intelligence).\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "x": "Got a folder of PDFs called scan_0042.pdf? Quire fills in title, composer, voicing, key and genre for you, privately on your device (Pro, on devices with Apple Intelligence).\n\nhttps://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "bluesky": "Got a folder of PDFs called scan_0042.pdf? Quire fills in title, composer, voicing, key and genre for you, privately on your device (Pro, on devices with Apple Intelligence).\n\nquiremusic.app",
+    "pinterest": "Organise sheet music PDFs on iPad automatically\n\nQuire fills in title, composer, voicing, key and genre for you, privately on your device (Pro, on devices with Apple Intelligence). Quire is a free sheet music library app for iPad and iPhone. quiremusic.app",
+    "linkedin": "Got a folder of PDFs called scan_0042.pdf?\n\nQuire fills in title, composer, catalogue number, voicing, key and genre for you, privately on your device. Then browse your library by composer, genre or voicing.\n\nLabelling comes with Quire Pro, on devices with Apple Intelligence (iPhone 15 Pro or later, iPad with M1 or later).\n\nQuire is free on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070"
+  }
+}

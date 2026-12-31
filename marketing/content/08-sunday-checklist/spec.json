@@ -1,0 +1,60 @@
+{
+  "kind": "carousel",
+  "format": "portrait",
+  "title": "Checklist: your music for Sunday",
+  "notes": "Useful, not salesy: a checklist church musicians will save. Quire is only mentioned on the last slide.",
+  "slides": [
+    {
+      "layout": "photo",
+      "bg": "marketing/assets/made/score-closeup.jpg",
+      "title": "Before Sunday, check you've got *all five*"
+    },
+    {
+      "layout": "tip",
+      "number": "1",
+      "title": "Every hymn in the *right key*",
+      "body": "Especially the one that was transposed for the visiting soloist."
+    },
+    {
+      "layout": "tip",
+      "number": "2",
+      "title": "The *service setting*",
+      "color": "red",
+      "body": "Gloria, Sanctus, Agnus Dei: same edition as the choir."
+    },
+    {
+      "layout": "tip",
+      "number": "3",
+      "title": "Voluntaries, *before and after*",
+      "body": "And a spare, in case the bride is late."
+    },
+    {
+      "layout": "tip",
+      "number": "4",
+      "title": "Your markings from *last time*",
+      "color": "red",
+      "body": "Registration, breaths, the cut everyone forgets."
+    },
+    {
+      "layout": "tip",
+      "number": "5",
+      "title": "Everything *in order*",
+      "body": "One setlist, top to bottom, no shuffling paper mid-service."
+    },
+    {
+      "layout": "end",
+      "body": "Keep it all in one setlist with Quire"
+    }
+  ],
+  "captions": {
+    "instagram": "Before Sunday, check you've got all five.\n\n1. Every hymn in the right key\n2. The service setting, same edition as the choir\n3. Voluntaries, before and after (and a spare)\n4. Your markings from last time\n5. Everything in order, in one setlist\n\nQuire keeps your music, markings and setlists on your iPad. Free on the App Store, link in bio.\n\n#churchmusic #organist #choir #worshipleader #sheetmusic",
+    "tiktok": "Before Sunday, check you've got all five. Hymns in the right key, the setting, voluntaries, your markings, and everything in order. #churchmusic #organist #choir #worshipleader #sheetmusic",
+    "youtube": "Church musician's Sunday checklist #shorts\n\n1. Every hymn in the right key\n2. The service setting, same edition as the choir\n3. Voluntaries, before and after (and a spare)\n4. Your markings from last time\n5. Everything in order, in one setlist\n\nQuire, free on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "facebook": "Before Sunday, check you've got all five.\n\n1. Every hymn in the right key\n2. The service setting, same edition as the choir\n3. Voluntaries, before and after (and a spare)\n4. Your markings from last time\n5. Everything in order, in one setlist\n\nQuire, free on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "threads": "Before Sunday, check you've got all five.\n\nHymns in the right key, the setting, voluntaries, your markings, and everything in order.",
+    "x": "Before Sunday, check you've got all five. Hymns in the right key, the setting, voluntaries, your markings, and everything in order.",
+    "bluesky": "Before Sunday, check you've got all five. Hymns in the right key, the setting, voluntaries, your markings, and everything in order.",
+    "pinterest": "Church musician checklist for Sunday services\n\nHymns in the right key, the setting, voluntaries, your markings, and everything in order. From Quire, the sheet music library app. quiremusic.app",
+    "linkedin": "Before Sunday, check you've got all five.\n\n1. Every hymn in the right key\n2. The service setting, same edition as the choir\n3. Voluntaries, before and after (and a spare)\n4. Your markings from last time\n5. Everything in order, in one setlist"
+  }
+}

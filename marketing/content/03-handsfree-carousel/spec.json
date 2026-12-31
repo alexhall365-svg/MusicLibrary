@@ -1,0 +1,43 @@
+{
+  "kind": "carousel",
+  "format": "portrait",
+  "title": "Hands-free page turns for organists and pianists",
+  "notes": "For organists and pianists: hands-free turns with a head turn (in the released app). The new wink and mouth gestures are only on TestFlight, so they're left out until they ship.",
+  "slides": [
+    {
+      "layout": "hook",
+      "kicker": "Organists, pianists",
+      "title": "Both hands busy? Turn the page with your head.",
+      "image": "ipad-reader-dark.png"
+    },
+    {
+      "layout": "list",
+      "title": "Hands-free page turns",
+      "items": [
+        "Turn your head one way for the next page",
+        "The other way to go back",
+        "Uses the front camera on your iPad or iPhone",
+        "Or tap, swipe, or use a Bluetooth pedal"
+      ]
+    },
+    {
+      "layout": "device",
+      "title": "Two pages side by side in landscape",
+      "image": "ipad-reader-dark.png"
+    },
+    {
+      "layout": "end"
+    }
+  ],
+  "captions": {
+    "instagram": "Both hands (and feet) busy? Turn the page with your head.\n\nQuire's hands-free page turns: turn your head to one side and back for the next page, the other way to go back. Or tap, swipe, or use a Bluetooth page-turning pedal.\n\nMade for organists, pianists and anyone playing from an iPad.\n\nFree on the App Store, link in bio.\n\n#organist #pianist #sheetmusic #ipadmusic #pageturner",
+    "tiktok": "Both hands (and feet) busy? Turn the page with your head. Turn your head to one side and back for the next page, the other way to go back. Free on the App Store. #organist #pianist #sheetmusic #ipadmusic #pageturner",
+    "youtube": "Hands-free page turns on iPad #shorts\n\nQuire's hands-free page turns: turn your head to one side and back for the next page, the other way to go back. Or tap, swipe, or use a Bluetooth page-turning pedal.\n\nMade for organists, pianists and anyone playing from an iPad.\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "facebook": "Both hands (and feet) busy? Turn the page with your head.\n\nQuire's hands-free page turns: turn your head to one side and back for the next page, the other way to go back. Or tap, swipe, or use a Bluetooth page-turning pedal.\n\nMade for organists, pianists and anyone playing from an iPad.\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "threads": "Both hands (and feet) busy? Turn the page with your head.\n\nTurn your head to one side and back for the next page, the other way to go back.\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "x": "Both hands (and feet) busy? Turn the page with your head. Turn your head to one side and back for the next page, the other way to go back.\n\nhttps://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "bluesky": "Both hands (and feet) busy? Turn the page with your head. Turn your head to one side and back for the next page, the other way to go back.\n\nquiremusic.app",
+    "pinterest": "Hands-free page turner for iPad sheet music\n\nTurn your head to one side and back for the next page, the other way to go back. Quire is a free sheet music library app for iPad and iPhone. quiremusic.app",
+    "linkedin": "Both hands (and feet) busy? Turn the page with your head.\n\nQuire's hands-free page turns: turn your head to one side and back for the next page, the other way to go back. Or tap, swipe, or use a Bluetooth page-turning pedal.\n\nMade for organists, pianists and anyone playing from an iPad.\n\nQuire is free on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070"
+  }
+}

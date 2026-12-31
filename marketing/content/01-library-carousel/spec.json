@@ -1,0 +1,46 @@
+{
+  "kind": "carousel",
+  "format": "portrait",
+  "title": "Your whole music library, ready on the stand",
+  "notes": "Opening post: what Quire is, in four slides. Real screenshots from version 1.2.0.",
+  "slides": [
+    {
+      "layout": "hook",
+      "kicker": "For choirs, bands, organists",
+      "title": "Every score you own. One tidy library.",
+      "image": "iphone-library-dark.png"
+    },
+    {
+      "layout": "device",
+      "title": "Import PDFs from Files, or a whole folder at once",
+      "body": "Search by composer, voicing, key or tag.",
+      "image": "ipad-library-dark.png"
+    },
+    {
+      "layout": "device",
+      "title": "Mark up with Apple Pencil",
+      "body": "Your markings stay separate from the PDF.",
+      "image": "iphone-reader-dark.png"
+    },
+    {
+      "layout": "device",
+      "title": "Setlists for services and concerts",
+      "body": "Played straight through, in order.",
+      "image": "iphone-setlist-dark.png"
+    },
+    {
+      "layout": "end"
+    }
+  ],
+  "captions": {
+    "instagram": "Every score you own, in one tidy library.\n\nQuire keeps all your sheet music on your iPad and iPhone:\n• Import PDFs from Files, or a whole folder at once\n• Search by composer, voicing, key or tag\n• Mark up with Apple Pencil, kept separate from the PDF\n• Setlists for services and concerts, played straight through\n\nFree on the App Store, link in bio.\n\n#sheetmusic #choir #musicians #ipad #organist",
+    "tiktok": "Every score you own, in one tidy library. Import your PDFs, search by composer or voicing, mark up with Apple Pencil and build setlists. Free on the App Store. #sheetmusic #choir #musicians #ipad #organist",
+    "youtube": "A sheet music library for iPad and iPhone #shorts\n\nQuire keeps all your sheet music on your iPad and iPhone:\n• Import PDFs from Files, or a whole folder at once\n• Search by composer, voicing, key or tag\n• Mark up with Apple Pencil, kept separate from the PDF\n• Setlists for services and concerts, played straight through\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "facebook": "Every score you own, in one tidy library.\n\nQuire keeps all your sheet music on your iPad and iPhone:\n• Import PDFs from Files, or a whole folder at once\n• Search by composer, voicing, key or tag\n• Mark up with Apple Pencil, kept separate from the PDF\n• Setlists for services and concerts, played straight through\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "threads": "Every score you own, in one tidy library.\n\nImport your PDFs, search by composer or voicing, mark up with Apple Pencil and build setlists.\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "x": "Every score you own, in one tidy library. Import your PDFs, search by composer or voicing, mark up with Apple Pencil and build setlists.\n\nhttps://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "bluesky": "Every score you own, in one tidy library. Import your PDFs, search by composer or voicing, mark up with Apple Pencil and build setlists.\n\nquiremusic.app",
+    "pinterest": "Sheet music library app for iPad: all your scores in one place\n\nImport your PDFs, search by composer or voicing, mark up with Apple Pencil and build setlists. Quire is a free sheet music library app for iPad and iPhone. quiremusic.app",
+    "linkedin": "Every score you own, in one tidy library.\n\nQuire keeps all your sheet music on your iPad and iPhone:\n• Import PDFs from Files, or a whole folder at once\n• Search by composer, voicing, key or tag\n• Mark up with Apple Pencil, kept separate from the PDF\n• Setlists for services and concerts, played straight through\n\nQuire is free on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070"
+  }
+}

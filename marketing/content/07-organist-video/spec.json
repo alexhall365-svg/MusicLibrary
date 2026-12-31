@@ -1,0 +1,45 @@
+{
+  "kind": "video",
+  "format": "story",
+  "title": "Organist: page turns without letting go",
+  "notes": "Vertical video for organists and pianists. A real screen recording of a head turn would be stronger; the agent can make one with the Screenshots workflow later.",
+  "slides": [
+    {
+      "layout": "hook",
+      "kicker": "Organists",
+      "title": "Hands on the manuals. Feet on the pedals. Page turn?",
+      "seconds": 3.5
+    },
+    {
+      "layout": "device",
+      "title": "Turn your head. Next page.",
+      "image": "ipad-reader-dark.png",
+      "seconds": 3.5
+    },
+    {
+      "layout": "list",
+      "title": "Or",
+      "items": [
+        "Tap or swipe",
+        "A Bluetooth pedal",
+        "Two pages side by side"
+      ],
+      "seconds": 3
+    },
+    {
+      "layout": "end",
+      "seconds": 2.5
+    }
+  ],
+  "captions": {
+    "instagram": "Hands on the manuals, feet on the pedals. Page turn?\n\nQuire turns the page when you turn your head to one side and back. The other way goes back a page. Or use taps, swipes or a Bluetooth pedal.\n\nFree on the App Store, link in bio.\n\n#organist #organ #churchorganist #sheetmusic #ipad",
+    "tiktok": "Hands on the manuals, feet on the pedals. Page turn? Turn your head to one side and back for the next page. Free on the App Store. #organist #organ #churchorganist #sheetmusic #ipad",
+    "youtube": "Hands-free page turns for organists #shorts\n\nQuire turns the page when you turn your head to one side and back. The other way goes back a page. Or use taps, swipes or a Bluetooth pedal.\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "facebook": "Hands on the manuals, feet on the pedals. Page turn?\n\nQuire turns the page when you turn your head to one side and back. The other way goes back a page. Or use taps, swipes or a Bluetooth pedal.\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "threads": "Hands on the manuals, feet on the pedals. Page turn?\n\nTurn your head to one side and back for the next page.\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "x": "Hands on the manuals, feet on the pedals. Page turn? Turn your head to one side and back for the next page.\n\nhttps://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "bluesky": "Hands on the manuals, feet on the pedals. Page turn? Turn your head to one side and back for the next page.\n\nquiremusic.app",
+    "pinterest": "Hands-free page turns for organists\n\nTurn your head to one side and back for the next page. Quire is a free sheet music library app for iPad and iPhone. quiremusic.app",
+    "linkedin": "Hands on the manuals, feet on the pedals. Page turn?\n\nQuire turns the page when you turn your head to one side and back. The other way goes back a page. Or use taps, swipes or a Bluetooth pedal.\n\nQuire is free on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070"
+  }
+}

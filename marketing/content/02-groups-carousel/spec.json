@@ -1,0 +1,48 @@
+{
+  "kind": "carousel",
+  "format": "portrait",
+  "title": "Share your choir's music with one link",
+  "notes": "The headline feature (groups), as on the website. Aimed at choir directors and band leaders.",
+  "slides": [
+    {
+      "layout": "hook",
+      "kicker": "For directors",
+      "title": "Send the whole choir its music with one link.",
+      "image": "iphone-groupmusic-dark.png"
+    },
+    {
+      "layout": "device",
+      "title": "Everyone keeps a full copy",
+      "body": "So it works offline at rehearsal.",
+      "image": "ipad-groupmusic-dark.png"
+    },
+    {
+      "layout": "device",
+      "title": "Your markings appear on everyone's music",
+      "body": "Members' own markings stay private.",
+      "image": "iphone-reader-dark.png"
+    },
+    {
+      "layout": "device",
+      "title": "Share the running order too",
+      "body": "Remove a piece and it's removed for everyone.",
+      "image": "iphone-group-dark.png"
+    },
+    {
+      "layout": "end",
+      "title": "Joining is free",
+      "body": "Hosting a group comes with Quire Pro"
+    }
+  ],
+  "captions": {
+    "instagram": "Still emailing PDFs to the choir the night before rehearsal?\n\nWith Quire, a director shares music and setlists with the whole group by sending one link.\n• Everyone keeps a full copy, so it works offline\n• Your markings (breaths, cuts, dynamics) appear on everyone's music\n• Members' own markings stay private\n• Remove a piece and it's removed for everyone\n\nJoining is free. Hosting a group comes with Quire Pro.\n\nFree on the App Store, link in bio.\n\n#choir #choirdirector #sheetmusic #churchmusic #musicdirector",
+    "tiktok": "Still emailing PDFs to the choir the night before rehearsal? Share music and setlists with your whole choir by sending one link. Your markings show on everyone's copy. Free on the App Store. #choir #choirdirector #sheetmusic #churchmusic #musicdirector",
+    "youtube": "Share sheet music with your choir with one link #shorts\n\nWith Quire, a director shares music and setlists with the whole group by sending one link.\n• Everyone keeps a full copy, so it works offline\n• Your markings (breaths, cuts, dynamics) appear on everyone's music\n• Members' own markings stay private\n• Remove a piece and it's removed for everyone\n\nJoining is free. Hosting a group comes with Quire Pro.\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "facebook": "Still emailing PDFs to the choir the night before rehearsal?\n\nWith Quire, a director shares music and setlists with the whole group by sending one link.\n• Everyone keeps a full copy, so it works offline\n• Your markings (breaths, cuts, dynamics) appear on everyone's music\n• Members' own markings stay private\n• Remove a piece and it's removed for everyone\n\nJoining is free. Hosting a group comes with Quire Pro.\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "threads": "Still emailing PDFs to the choir the night before rehearsal?\n\nShare music and setlists with your whole choir by sending one link. Your markings show on everyone's copy.\n\nFree on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "x": "Still emailing PDFs to the choir the night before rehearsal? Share music and setlists with your whole choir by sending one link. Your markings show on everyone's copy.\n\nhttps://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070",
+    "bluesky": "Still emailing PDFs to the choir the night before rehearsal? Share music and setlists with your whole choir by sending one link. Your markings show on everyone's copy.\n\nquiremusic.app",
+    "pinterest": "How to share sheet music with your choir\n\nShare music and setlists with your whole choir by sending one link. Your markings show on everyone's copy. Quire is a free sheet music library app for iPad and iPhone. quiremusic.app",
+    "linkedin": "Still emailing PDFs to the choir the night before rehearsal?\n\nWith Quire, a director shares music and setlists with the whole group by sending one link.\n• Everyone keeps a full copy, so it works offline\n• Your markings (breaths, cuts, dynamics) appear on everyone's music\n• Members' own markings stay private\n• Remove a piece and it's removed for everyone\n\nJoining is free. Hosting a group comes with Quire Pro.\n\nQuire is free on the App Store: https://apps.apple.com/gb/app/quire-sheet-music-scores/id6835655070"
+  }
+}
