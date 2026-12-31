@@ -45,12 +45,17 @@ Facebook cost nothing; each extra network is $6 a month.
 4. Tell Claude. It shows a secure form for host `api.zernio.com`; paste the
    key there.
 
-## 4. Stock photos and video: Pexels (5 minutes, free)
+## 4. Stock photos and video: Pixabay (5 minutes, free)
 
-1. Sign up at https://www.pexels.com/api/ and copy your API key.
-2. In this Claude environment's settings (the environment menu at the top of
-   the session → Edit → Network secrets), add: host `api.pexels.com`, header
-   `Authorization`, value: the key on its own (no "Bearer").
+(Pexels has paused new API keys.)
+
+1. Make an account at https://pixabay.com/accounts/register/
+2. Signed in, open https://pixabay.com/api/docs/ and find **key** under
+   "Search Images" → Parameters: your key is shown there in green.
+3. In this Claude environment's settings (the environment name at the top of
+   the session → Edit → **Environment variables**), add:
+   `PIXABAY_API_KEY=` followed by the key.
+4. Save. Sessions started after this pick it up.
 
 ## 5. Optional, later
 

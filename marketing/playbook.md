@@ -147,7 +147,7 @@ queue; don't submit anything to Apple.
   user.
 - **No "lifetime" or "one payment forever"** promises about Pro.
 - **Copyright.** Only our screenshots, public-domain scores, our own words,
-  and stock from Pexels (free for commercial use). No copyrighted sheet music
+  and stock from Pixabay (free for commercial use). No copyrighted sheet music
   in images, no song lyrics, no other brands' logos.
 - **Communities.** Never post in Reddit, Facebook groups or forums as Quire
   automatically. Draft for the owner, only where it genuinely answers someone,

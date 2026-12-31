@@ -25,7 +25,7 @@ Posts and videos are made from a JSON spec per piece, in
 
 ```
 node marketing/studio/render.js marketing/content/<folder>/spec.json   # → out/slide-N.png or out/video.mp4
-node marketing/studio/stock.js photo "organ console" --portrait         # → assets/stock/pexels-….jpg
+node marketing/studio/stock.js photo "organ console" --portrait         # → assets/stock/pixabay-….jpg
 node marketing/studio/queue.js marketing/content/<folder>               # → the approval queue
 ```
 
