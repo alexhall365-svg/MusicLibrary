@@ -17,37 +17,32 @@ things at https://quiremusic.app/admin.
 4. Open https://quiremusic.app/admin on your phone, sign in, and add it to your
    Home Screen (Share → Add to Home Screen).
 
-## 2. Social accounts (30 minutes)
+## 2. Social accounts
 
-Use the handle **quiremusic** everywhere (or the closest available), the app
-icon as the picture, and this bio:
+Now: **Instagram** (a Professional account) and a **Facebook Page** called
+Quire, linked to it (Instagram → Settings → Accounts Center). Reddit uses your
+own account; you post the agent's drafts yourself.
+
+Same name, picture, bio and link everywhere:
 
 > A sheet music library for iPad and iPhone. Share music with your choir with one link. Free on the App Store.
 
-Link: https://quiremusic.app
+https://quiremusic.app
 
-| Network | Make | Notes |
-|---|---|---|
-| Instagram | A **Professional** account (Creator or Business), category "App page" | Needed for posting through the API. |
-| Facebook | A **Page** called Quire, linked to the Instagram account | Instagram's API posting needs the Page link. |
-| Threads | Sign in with the Instagram account | |
-| TikTok | An account; switch to a **Business** account in settings | |
-| YouTube | A channel called Quire (on a Google account you control) | For Shorts. |
-| X | An account | |
-| Bluesky | An account | |
-| Pinterest | A **Business** account | |
-| LinkedIn | A **Company Page** for Quire (from your personal LinkedIn) | |
-| Reddit | Optional: your own account, for posts you make yourself | Never automated. |
+Later, any of TikTok, YouTube, Threads, X, Bluesky, Pinterest, LinkedIn: make
+the account, connect it in Zernio, and move it to "auto" in
+marketing/channels.json (or ask the agent to).
 
 ## 3. The posting service: Zernio (10 minutes)
 
-Zernio (formerly Late) posts to all nine networks from one API.
-Pricing: first two connected accounts free, then $6 a month per account
-(about $42 a month for all nine; X posts with links cost a few pence each extra).
+Zernio (formerly Late) posts to Instagram, Facebook and seven other networks
+from one API. The first two connected accounts are free, so Instagram and
+Facebook cost nothing; each extra network is $6 a month.
 
 1. Sign up at https://zernio.com, connect each account from step 2.
-2. Create an API key (Settings → API keys).
-3. Tell Claude. It shows a secure form for host `api.zernio.com`; paste the
+2. Connect Instagram and the Facebook Page.
+3. Create an API key (Settings → API keys).
+4. Tell Claude. It shows a secure form for host `api.zernio.com`; paste the
    key there.
 
 ## 4. Stock photos and video: Pexels (5 minutes, free)

@@ -243,6 +243,9 @@ select { min-height: 44px; border-radius: 10px; background: var(--surface); bord
     const chans = Object.keys(item.captions || {});
     const first = chans[0];
     const waiting = item.status === "pending" || item.status === "changes";
+    // Drafts the owner posts by hand (Reddit): copy, open the thread, then say it's posted.
+    const manual = item.kind === "reply" || (item.channels || []).every(c => c === "reddit") && (item.channels || []).length > 0;
+    const thread = (item.links || []).map(l => safeURL(l.url)).find(Boolean);
     return `<article class="card" data-id="${esc(item.id)}">
       <div class="meta">
         <span class="kind">${esc(KINDS[item.kind] || item.kind)}</span>
@@ -261,7 +264,8 @@ select { min-height: 44px; border-radius: 10px; background: var(--surface); bord
         <div class="chars"></div>` : ""}
       ${item.published?.length || item.links?.length ? `<div class="links">${[...(item.published || []), ...(item.links || [])].map(l => safeURL(l.url) ? `<a href="${esc(l.url)}">${esc(l.label || l.url)}</a>` : "").join("")}</div>` : ""}
       <div class="actions">
-        ${waiting ? `<button class="btn primary" data-act="approve">Approve</button><button class="btn" data-act="changes">Ask for changes</button><button class="btn quiet" data-act="reject">Skip</button>`
+        ${waiting && manual ? `<button class="btn primary" data-act="copy">Copy text</button>${thread ? `<a class="btn" href="${esc(thread)}" style="display:inline-flex;align-items:center;text-decoration:none">Open on Reddit</a>` : ""}<button class="btn" data-act="posted">I've posted it</button><button class="btn" data-act="changes">Ask for changes</button><button class="btn quiet" data-act="reject">Skip</button>`
+          : waiting ? `<button class="btn primary" data-act="approve">Approve</button><button class="btn" data-act="changes">Ask for changes</button><button class="btn quiet" data-act="reject">Skip</button>`
           : item.status === "approved" ? `<button class="btn quiet" data-act="pending">Undo approval</button>`
           : item.status === "rejected" ? `<button class="btn quiet" data-act="pending">Bring back</button>` : ""}
       </div>
@@ -307,6 +311,12 @@ select { min-height: 44px; border-radius: 10px; background: var(--surface); bord
     }
     const act = event.target.closest("[data-act]")?.dataset.act;
     if (!act) return;
+    if (act === "copy") {
+      const text = area ? area.value : item.body;
+      try { await navigator.clipboard.writeText(text); toast("Copied. Paste it in the thread."); }
+      catch { area?.select(); toast("Select the text and copy it"); }
+      return;
+    }
     if (area) item.captions[area.dataset.caption] = area.value;
     let comment = "";
     if (act === "changes") {
@@ -320,13 +330,13 @@ select { min-height: 44px; border-radius: 10px; background: var(--surface); bord
       comment = box.value.trim();
       if (!comment) { box.focus(); return; }
     }
-    const status = { approve: "approved", changes: "changes", reject: "rejected", pending: "pending" }[act];
+    const status = { approve: "approved", changes: "changes", reject: "rejected", pending: "pending", posted: "published" }[act];
     event.target.disabled = true;
     try {
       const updated = await call("items/" + encodeURIComponent(item.id), { method: "PATCH", body: JSON.stringify({ status, captions: item.captions, comment: comment || undefined }) });
       Object.assign(item, updated);
       drawItems();
-      toast({ approved: "Approved", changes: "Sent back for changes", rejected: "Skipped", pending: "Back in the queue" }[status]);
+      toast({ approved: "Approved", changes: "Sent back for changes", rejected: "Skipped", pending: "Back in the queue", published: "Marked as posted" }[status]);
     } catch (e) { event.target.disabled = false; toast("Couldn't save: " + e.message); }
   });
 

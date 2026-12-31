@@ -24,9 +24,10 @@ if (process.env.HTTPS_PROXY && !process.env.NODE_USE_ENV_PROXY) {
 const SITE = process.env.QUIRE_ADMIN_URL || "https://quiremusic.app";
 const TOKEN = process.env.QUIRE_AGENT_TOKEN || "placeholder-replaced-by-proxy";
 const TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".mp4": "video/mp4", ".webp": "image/webp" };
-const CHANNELS = { carousel: ["instagram", "tiktok", "facebook", "threads", "x", "bluesky", "pinterest", "linkedin"],
-  post: ["instagram", "facebook", "threads", "x", "bluesky", "pinterest", "linkedin"],
-  video: ["instagram", "tiktok", "youtube", "facebook", "threads", "x", "bluesky"] };
+// Only the networks Quire posts to (marketing/channels.json) get a caption in the queue.
+const ACTIVE = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "channels.json"), "utf8"));
+const LIVE = [...ACTIVE.auto, ...ACTIVE.drafts];
+const pick = captions => Object.fromEntries(Object.entries(captions || {}).filter(([c]) => LIVE.includes(c)));
 
 async function call(method, route, body, type = "application/json") {
   const response = await fetch(SITE + "/api/" + route, {
@@ -58,7 +59,7 @@ async function call(method, route, body, type = "application/json") {
     }
     await call("POST", "items", {
       id, kind: spec.kind, title: spec.title, agent: "marketing", notes: spec.notes || "",
-      captions: spec.captions || {}, channels: spec.channels || Object.keys(spec.captions || {}).filter(c => (CHANNELS[spec.kind] || []).includes(c)),
+      captions: pick(spec.captions), channels: Object.keys(pick(spec.captions)),
       media: spec.kind === "video" ? media.filter(m => !m.endsWith("cover.jpg")) : media,
     });
     console.log(`${id}: queued with ${media.length} files`);

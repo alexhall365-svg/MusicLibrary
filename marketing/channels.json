@@ -1,0 +1,6 @@
+{
+  "_about": "Which networks Quire is on. The marketing agent and queue.js read this. 'auto': posted through Zernio. 'drafts': drafted for the owner to post by hand. Move a network into 'auto' once its account is connected in Zernio.",
+  "auto": ["instagram", "facebook"],
+  "drafts": ["reddit"],
+  "later": ["tiktok", "youtube", "threads", "x", "bluesky", "pinterest", "linkedin"]
+}

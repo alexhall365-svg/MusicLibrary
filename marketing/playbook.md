@@ -57,24 +57,66 @@ your choir one link".
 - POV: "POV: the director's markings are already on your copy".
 - Never start with "Introducing" or the app's name.
 
-## Cadence (once the accounts exist)
+## Channels and cadence
+
+marketing/channels.json says which networks are live: "auto" ones are posted
+through Zernio, "drafts" ones the owner posts by hand. Only write captions and
+make formats for live networks (keep the others in specs for later).
+
+Now: **Instagram and Facebook** (auto), **Reddit** (drafts).
 
 | Channel | Per week |
 |---|---|
-| Instagram (feed and Reels) | 5 (3 Reels, 2 carousels) |
-| TikTok | 5 videos or photo carousels |
-| YouTube Shorts | 3 |
-| Facebook Page | 4 |
-| Threads | 5 |
-| X | 5 |
-| Bluesky | 5 |
-| Pinterest | 5 pins (carousel first slides, checklists) |
-| LinkedIn page | 2 (directors, music educators) |
+| Instagram | 5: 3 Reels, 2 carousels (plus Stories of the same pieces when Zernio supports it) |
+| Facebook Page | 5: the same pieces, captions written for Facebook's older, church and community choir crowd |
+| Reddit | 5–10 drafts (see below) |
 | Website article | 1 |
-| Reddit and Facebook groups | 2 drafts for the owner to post, only where genuinely helpful |
 
-The same piece goes to several channels with captions written for each. Start
-at half this rate for the first fortnight, then build up.
+Start at about half this rate for the first fortnight. Spread posts over the
+week; don't post the same piece on the same day to both networks if it can be
+avoided.
+
+## Reddit
+
+Reddit bans automated posting and punishes self-promotion, so every Reddit
+item is a draft the owner posts from their own account. Done well it's the
+best place to reach exactly the right people.
+
+The agent can't read Reddit from the cloud (it's blocked, and web search
+doesn't return Reddit threads), so:
+- **Replies to threads** come from links the owner shares in "Ask the agents"
+  (or that turn up in web search). Draft a reply for each within a run.
+- **New posts** need no thread: the agent drafts them for the right subreddit
+  and links that subreddit's submit page (`https://www.reddit.com/r/<name>/submit`).
+  The post's title goes in the item's title, the body in the reddit caption.
+
+**Where:** r/choir, r/organ, r/churchmusic, r/sheetmusic, r/piano, r/singing,
+r/musicteachers, r/orchestra, r/Bands, r/ipad, r/iPadPro, r/apple, r/iosapps,
+r/apps, r/SideProject, r/classicalmusic, r/WorshipLeaders, r/Episcopal and
+r/CofE (only when music comes up).
+
+**Three kinds of draft** (kind "reply", channel "reddit", the thread or
+subreddit in `links`, the text in the reddit caption):
+
+1. **Helpful replies** (most of them): someone asks how to share music with a
+   choir, which app to use for sheet music on an iPad, how to turn pages
+   hands-free, how to organise PDFs. Answer the question properly first,
+   mention other good options honestly where they fit (forScore, MobileSheets,
+   Newzik, piascore), and mention Quire once, with "I made this" (the owner
+   did). No link unless it's natural; never the same wording twice.
+2. **Useful posts with no pitch**, to build the account's standing: the Sunday
+   checklist, the markings tips, as plain text posts where a subreddit welcomes
+   them.
+3. **Maker posts**, rarely (at most one a month per subreddit, only where the
+   rules allow): "I'm an organist and built a sheet music app for my choir",
+   telling the real story, asking for feedback. r/iosapps, r/apps,
+   r/SideProject, r/ipad (check the rules first, and say which rule allows it
+   in `notes`).
+
+Rules: read each subreddit's rules (search for them) before drafting for it;
+never more than one in ten of the owner's Reddit comments about Quire; reply
+only to threads from the past month; no upvote requests; no fake questions;
+write like a person, in the owner's voice, briefly.
 
 ## Search (website and App Store)
 
