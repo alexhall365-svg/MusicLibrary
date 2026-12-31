@@ -21,16 +21,14 @@ NODE_USE_ENV_PROXY=1).
 
 For each item with status `approved` (or `pending` of a kind autopilot covers):
 
-- **Social posts and videos**: post through Zernio (https://api.zernio.com/v2,
-  `Authorization: Bearer placeholder`, the proxy adds the key; see
-  https://docs.zernio.com). Download the item's media from
-  `/api/media/<name>`, upload it to Zernio, and post to each channel in
-  `item.channels` that is in channels.json "auto", with that channel's caption
-  from `item.captions`. Spread a
-  batch over the day and the week rather than posting everything at once; use
-  Zernio's scheduling with good local times (UK mornings 7–9, lunchtime,
-  evenings 19–21). Then `PATCH /api/items/<id>` with `status: "published"`
-  (or "scheduled" and `when`), and `published: [{label, url}]` for each post.
+- **Social posts and videos**: run `node marketing/studio/publish.js`. It
+  uploads each approved item's media to Zernio, schedules it in the next free
+  UK slot (08:15, 12:30, 19:30; one post per slot) on the networks in
+  channels.json "auto", each with its own caption, and marks it "scheduled".
+  On later runs it checks those posts and marks them "published" with links
+  (or "changes" with Zernio's error, which you then fix and re-queue).
+  `--dry` shows what it would do. Zernio's docs: https://docs.zernio.com
+  (add .md to any page).
 - Channels Zernio isn't connected to yet: skip them and say which in the log.
 - **Articles**: add the page under website/guides/<slug>/index.html in the
   site's style, link it from website/guides/index.html, add it to
