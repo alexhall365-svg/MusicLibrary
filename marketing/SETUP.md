@@ -39,7 +39,7 @@ Zernio (formerly Late) posts to Instagram, Facebook and seven other networks
 from one API. The first two connected accounts are free, so Instagram and
 Facebook cost nothing; each extra network is $6 a month.
 
-1. Sign up at https://zernio.com, connect each account from step 2.
+1. Sign up at https://zernio.com.
 2. Connect Instagram and the Facebook Page.
 3. Create an API key (Settings → API keys).
 4. Tell Claude. It shows a secure form for host `api.zernio.com`; paste the
