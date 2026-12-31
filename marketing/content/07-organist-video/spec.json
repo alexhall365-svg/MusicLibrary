@@ -5,9 +5,9 @@
   "notes": "Vertical video for organists and pianists. A real screen recording of a head turn would be stronger; the agent can make one with the Screenshots workflow later.",
   "slides": [
     {
-      "layout": "hook",
-      "kicker": "Organists",
-      "title": "Hands on the manuals. Feet on the pedals. Page turn?",
+      "layout": "photo",
+      "bg": "marketing/assets/photos/pixabay-7103542.jpg",
+      "title": "Hands on the manuals. Feet on the pedals. *Page turn?*",
       "seconds": 3.5
     },
     {

@@ -5,10 +5,9 @@
   "notes": "For organists and pianists: hands-free turns with a head turn (in the released app). The new wink and mouth gestures are only on TestFlight, so they're left out until they ship.",
   "slides": [
     {
-      "layout": "hook",
-      "kicker": "Organists, pianists",
-      "title": "Both hands busy? Turn the page with your head.",
-      "image": "ipad-reader-dark.png"
+      "layout": "photo",
+      "bg": "marketing/assets/photos/pixabay-89394.jpg",
+      "title": "Both hands busy? *Turn the page with your head.*"
     },
     {
       "layout": "list",

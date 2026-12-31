@@ -5,8 +5,9 @@
   "notes": "Vertical video for Reels, TikTok and Shorts. Silent: add a sound from the platform's library when posting (or the agent picks a free one).",
   "slides": [
     {
-      "layout": "hook",
-      "title": "All your sheet music. One app.",
+      "layout": "photo",
+      "bg": "marketing/assets/photos/pixabay-4533914.jpg",
+      "title": "All your sheet music. *One app.*",
       "seconds": 2.5
     },
     {

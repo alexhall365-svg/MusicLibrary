@@ -5,9 +5,9 @@
   "notes": "Humour carousel for organists, ending on hands-free page turns.",
   "slides": [
     {
-      "layout": "line",
-      "title": "Things organists *never* say",
-      "color": "red"
+      "layout": "photo",
+      "bg": "marketing/assets/photos/pixabay-9258503.jpg",
+      "title": "Things organists *never* say"
     },
     {
       "layout": "line",

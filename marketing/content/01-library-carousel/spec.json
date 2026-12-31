@@ -5,10 +5,9 @@
   "notes": "Opening post: what Quire is, in four slides. Real screenshots from version 1.2.0.",
   "slides": [
     {
-      "layout": "hook",
-      "kicker": "For choirs, bands, organists",
-      "title": "Every score you own. One tidy library.",
-      "image": "iphone-library-dark.png"
+      "layout": "photo",
+      "bg": "marketing/assets/photos/pixabay-4533914.jpg",
+      "title": "Every score you own. *One tidy library.*"
     },
     {
       "layout": "device",

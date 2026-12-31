@@ -128,7 +128,7 @@ p.sub { color: var(--ink2); line-height: 1.4; margin-top: 0.6em; }
       const up = s.position === "top";
       return bg(s) + `<div class="shade${up ? " top" : ""}"></div>
         <div class="copy" data-role="copy" style="${up ? "top:8%" : "bottom:9%"}">
-          <div class="handle" style="font-size:0.55em">@QUIREMUSIC</div>
+          <div class="handle" style="font-size:0.55em">@QUIREMUSIC.APP</div>
           <div class="punch" style="font-size:${s.size || (h / w > 1.5 ? 2.3 : 2)}em">${rich(s.title)}</div>
           ${s.body ? `<p class="sub" style="font-size:0.8em;color:#E6E0D5">${esc(s.body)}</p>` : ""}
         </div>`;

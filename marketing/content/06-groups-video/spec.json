@@ -5,9 +5,9 @@
   "notes": "Vertical video about groups, with a problem/solution hook.",
   "slides": [
     {
-      "layout": "hook",
-      "kicker": "Choir directors",
-      "title": "Stop emailing PDFs the night before rehearsal.",
+      "layout": "photo",
+      "bg": "marketing/assets/photos/pixabay-2058216.jpg",
+      "title": "Stop emailing PDFs *the night before rehearsal.*",
       "seconds": 3
     },
     {

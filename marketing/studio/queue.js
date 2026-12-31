@@ -41,13 +41,16 @@ async function call(method, route, body, type = "application/json") {
 }
 
 (async () => {
-  const folders = process.argv.slice(2);
+  const folders = process.argv.slice(2).filter(a => !a.startsWith("--"));
   if (!folders.length) { console.error("Usage: node marketing/studio/queue.js marketing/content/<name>..."); process.exit(1); }
   for (const folder of folders) {
     const id = path.basename(path.resolve(folder));
     const spec = JSON.parse(fs.readFileSync(path.join(folder, "spec.json"), "utf8"));
     const out = path.join(folder, "out");
-    if ((await call("GET", "items/" + id)).status === 200) { console.log(`${id}: already in the queue`); continue; }
+    const exists = (await call("GET", "items/" + id)).status === 200;
+    // --refresh: replace an item's pictures and video after a re-render, keeping
+    // its captions, status and history (same slides, same names).
+    if (exists && !process.argv.includes("--refresh")) { console.log(`${id}: already in the queue (use --refresh to update its media)`); continue; }
     // Slides in order, then the video; the cover is uploaded but listed last.
     const files = fs.readdirSync(out).filter(f => TYPES[path.extname(f)]).sort((a, b) =>
       (a === "cover.jpg") - (b === "cover.jpg") || a.localeCompare(b, undefined, { numeric: true }));
@@ -57,6 +60,7 @@ async function call(method, route, body, type = "application/json") {
       await call("PUT", "media/" + name, fs.readFileSync(path.join(out, file)), TYPES[path.extname(file)]);
       media.push(name);
     }
+    if (exists) { console.log(`${id}: media refreshed (${media.length} files)`); continue; }
     await call("POST", "items", {
       id, kind: spec.kind, title: spec.title, agent: "marketing", notes: spec.notes || "",
       captions: pick(spec.captions), channels: Object.keys(pick(spec.captions)),

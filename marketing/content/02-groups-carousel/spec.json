@@ -5,10 +5,9 @@
   "notes": "The headline feature (groups), as on the website. Aimed at choir directors and band leaders.",
   "slides": [
     {
-      "layout": "hook",
-      "kicker": "For directors",
-      "title": "Send the whole choir its music with one link.",
-      "image": "iphone-groupmusic-dark.png"
+      "layout": "photo",
+      "bg": "marketing/assets/photos/pixabay-7842864.jpg",
+      "title": "Send the whole choir its music *with one link.*"
     },
     {
       "layout": "device",

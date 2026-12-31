@@ -6,11 +6,11 @@
   "slides": [
     {
       "layout": "pov",
-      "bg": "marketing/assets/made/score-closeup.jpg",
+      "bg": "marketing/assets/photos/pixabay-2746189.jpg",
       "title": "POV: the director's markings are already on your copy before rehearsal",
       "seconds": 3.5,
       "top": 14,
-      "size": 1.15
+      "size": 1.45
     },
     {
       "layout": "device",
